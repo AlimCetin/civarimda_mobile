@@ -12,7 +12,7 @@ const getBaseUrl = () => {
   // Production API kullanılacaksa
   if (USE_PRODUCTION_API) {
     const url = 'https://simpsons-variables-salary-starts.trycloudflare.com/api';
-    // const url= 'https://api.tosyam.com/api'
+    // const url= 'https://api.civarimda.com/api'
     console.log('🔧 Using PRODUCTION API URL:', url);
     return url;
   }
@@ -33,7 +33,7 @@ const getBaseUrl = () => {
 
 const getSocketUrl = () => {
   if (USE_PRODUCTION_API) {
-    // return'https://api.tosyam.com'
+    // return 'https://api.civarimda.com'
     return 'https://simpsons-variables-salary-starts.trycloudflare.com';
   }
 

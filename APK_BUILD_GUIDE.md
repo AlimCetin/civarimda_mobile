@@ -60,7 +60,7 @@ Production için güvenli bir keystore oluşturun:
 
 ```bash
 cd android/app
-keytool -genkeypair -v -storetype PKCS12 -keystore release.keystore -alias tosyam-key -keyalg RSA -keysize 2048 -validity 10000
+keytool -genkeypair -v -storetype PKCS12 -keystore release.keystore -alias civarimda-key -keyalg RSA -keysize 2048 -validity 10000
 ```
 
 Bu komut sizden şunları soracak:
@@ -76,7 +76,7 @@ Bu komut sizden şunları soracak:
 
 ```properties
 MYAPP_RELEASE_STORE_FILE=release.keystore
-MYAPP_RELEASE_KEY_ALIAS=tosyam-key
+MYAPP_RELEASE_KEY_ALIAS=civarimda-key
 MYAPP_RELEASE_STORE_PASSWORD=your-keystore-password
 MYAPP_RELEASE_KEY_PASSWORD=your-key-password
 ```

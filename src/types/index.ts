@@ -1,5 +1,7 @@
 export interface User {
   id: string;
+  _id?: string;
+  email?: string;
   username: string;
   fullName: string;
   avatar?: string;
@@ -91,6 +93,7 @@ export interface Conversation {
   _id?: string; // Backend'den gelebilir
   participants: User[];
   lastMessage?: Message;
+  lastMessageAt?: string;
   unreadCount: number;
   updatedAt: string;
 }

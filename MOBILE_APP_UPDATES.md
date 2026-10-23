@@ -43,7 +43,7 @@ private readonly LATEST_VERSION = '1.0.0'; // En son versiyonu buraya yazın
 private readonly MIN_SUPPORTED_VERSION = '1.0.0'; // Minimum desteklenen versiyon
 
 // Mağaza URL'lerini güncelleyin
-androidStoreUrl: 'https://play.google.com/store/apps/details?id=com.tosyam',
+androidStoreUrl: 'https://play.google.com/store/apps/details?id=com.civarimda.app',
 iosStoreUrl: 'https://apps.apple.com/app/idYOUR_APP_ID', // iOS App Store ID'nizi ekleyin
 ```
 
@@ -107,7 +107,7 @@ iosStoreUrl: 'https://apps.apple.com/app/idYOUR_APP_ID', // iOS App Store ID'niz
   "updateRequired": true,
   "forceUpdate": false,
   "message": "Yeni versiyon 1.0.1 mevcut. Önerilen özellikler ve hata düzeltmeleri için lütfen güncelleyin.",
-  "androidStoreUrl": "https://play.google.com/store/apps/details?id=com.tosyam",
+  "androidStoreUrl": "https://play.google.com/store/apps/details?id=com.civarimda.app",
   "iosStoreUrl": "https://apps.apple.com/app/idYOUR_APP_ID",
   "platform": "android"
 }
@@ -197,4 +197,4 @@ src/
 **Mağaza URL'i açılmıyor:**
 - Store URL'lerinin doğru olduğundan emin olun
 - iOS için App Store ID'yi güncelleyin
-- Android için package name'i kontrol edin (`com.tosyam`)
+- Android için package name'i kontrol edin (`com.civarimda.app`)

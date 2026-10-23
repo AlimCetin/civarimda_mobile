@@ -50,7 +50,7 @@ export const locationService = {
                         // Ücretsiz Reverse Geocoding API (Nominatim)
                         const response = await axios.get(
                             `https://nominatim.openstreetmap.org/reverse?format=json&lat=${latitude}&lon=${longitude}&zoom=10&addressdetails=1`,
-                            { headers: { 'User-Agent': 'TosyamApp' } }
+                            { headers: { 'User-Agent': 'CivarimdaApp' } }
                         );
 
                         console.log('🗺️ Nominatim address fields:', JSON.stringify(response.data.address, null, 2));

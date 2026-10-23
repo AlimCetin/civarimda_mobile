@@ -88,7 +88,7 @@ async function generateIcons() {
     console.log('\nGenerating iOS icons...');
     
     // iOS icons oluştur
-    const iosIconPath = path.join(__dirname, '../ios/tosyam/Images.xcassets/AppIcon.appiconset');
+    const iosIconPath = path.join(__dirname, '../ios/civarimda/Images.xcassets/AppIcon.appiconset');
     
     if (!fs.existsSync(iosIconPath)) {
       fs.mkdirSync(iosIconPath, { recursive: true });

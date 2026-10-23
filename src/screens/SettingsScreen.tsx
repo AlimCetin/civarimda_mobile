@@ -81,7 +81,7 @@ export const SettingsScreen: React.FC = () => {
   };
 
   const handleAbout = () => {
-    showToast('Tosyam v1.0.0', 'info');
+    showToast('Civarımda v1.0.0', 'info');
   };
 
   return (

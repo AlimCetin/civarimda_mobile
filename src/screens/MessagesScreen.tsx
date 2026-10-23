@@ -55,7 +55,7 @@ export const MessagesScreen: React.FC = () => {
   };
 
   const getOtherUser = (participants: any[]) => {
-    const currentUser = authService.getCurrentUser();
+    const currentUser = authService.getCurrentUser() as any;
     const currentUserId = currentUser?._id || currentUser?.id;
     
     if (!currentUserId || !participants || participants.length === 0) {
@@ -91,7 +91,7 @@ export const MessagesScreen: React.FC = () => {
     <View style={styles.container}>
       <FlatList
         data={conversations}
-        keyExtractor={(item) => item.id || item._id}
+        keyExtractor={(item, index) => item.id || item._id || String(index)}
         renderItem={({ item }) => {
           const otherUser = getOtherUser(item.participants);
           
@@ -106,7 +106,7 @@ export const MessagesScreen: React.FC = () => {
           return (
             <TouchableOpacity
               style={styles.item}
-              onPress={() => handleConversationPress(item.id || item._id, otherUserId)}>
+              onPress={() => handleConversationPress(item.id || item._id || '', otherUserId)}>
               <Image
                 source={{ uri: otherUserAvatar }}
                 style={styles.avatar}

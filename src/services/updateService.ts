@@ -51,7 +51,7 @@ class UpdateService {
         updateMessage: data.message || 'Yeni bir güncelleme mevcut.',
         forceUpdate: data.forceUpdate || false,
         storeUrl: {
-          android: data.androidStoreUrl || 'https://play.google.com/store/apps/details?id=com.tosyam',
+          android: data.androidStoreUrl || 'https://play.google.com/store/apps/details?id=com.civarimda.app',
           ios: data.iosStoreUrl || 'https://apps.apple.com/app/idYOUR_APP_ID',
         },
       };

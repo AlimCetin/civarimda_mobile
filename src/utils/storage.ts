@@ -70,8 +70,8 @@ let usingFallback = false;
 try {
   // MMKV instance oluştur
   storage = new MMKV({
-    id: 'tosyam-storage',
-    encryptionKey: 'tosyam-encryption-key',
+    id: 'civarimda-storage',
+    encryptionKey: 'civarimda-encryption-key',
   });
   console.log('✅ MMKV storage başarıyla başlatıldı');
 } catch (error: any) {
@@ -111,7 +111,7 @@ export const Storage = {
     }
   },
 
-  getObject: <T>(key: string): T | undefined => {
+  getObject: <T = any>(key: string): T | undefined => {
     try {
       const value = storage.getString(key);
       return value ? JSON.parse(value) : undefined;
