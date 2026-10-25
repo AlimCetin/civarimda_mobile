@@ -19,7 +19,7 @@ gradlew.bat assembleRelease
 
 APK dosyası şu konumda oluşacak:
 ```
-android\app\build\outputs\apk\release\app-release.apk
+android\app\build\outputs\apk\release\civarimda-release.apk
 ```
 
 ### Adım 3: Telefona Kopyalama ve Kurulum
@@ -27,7 +27,7 @@ android\app\build\outputs\apk\release\app-release.apk
 #### Yöntem 1: USB ile Kopyalama
 1. Telefonunuzu USB kablosu ile bilgisayara bağlayın
 2. Telefonda "Dosya Aktarımı" (MTP) modunu seçin
-3. `app-release.apk` dosyasını telefonunuzun herhangi bir klasörüne kopyalayın (örneğin: İndirilenler/Downloads)
+3. `civarimda-release.apk` dosyasını telefonunuzun herhangi bir klasörüne kopyalayın (örneğin: İndirilenler/Downloads)
 4. Telefonda dosya yöneticisini açın ve APK dosyasına dokunun
 5. "Bilinmeyen kaynaklardan uygulama yükleme" izni istenirse, Ayarlar'dan izin verin
 6. Kurulum butonuna basın
@@ -39,7 +39,7 @@ android\app\build\outputs\apk\release\app-release.apk
 
 #### Yöntem 3: ADB ile Direkt Kurulum (Geliştiriciler için)
 ```bash
-adb install android\app\build\outputs\apk\release\app-release.apk
+adb install android\app\build\outputs\apk\release\civarimda-release.apk
 ```
 
 ### ⚠️ Önemli Notlar
@@ -127,7 +127,7 @@ cd android
 
 ## APK Dosya Konumları
 
-- **Release APK:** `android/app/build/outputs/apk/release/app-release.apk`
+- **Release APK:** `android/app/build/outputs/apk/release/civarimda-release.apk`
 - **Debug APK:** `android/app/build/outputs/apk/debug/app-debug.apk`
 
 ## AAB (Android App Bundle) Oluşturma

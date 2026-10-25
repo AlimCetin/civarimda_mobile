@@ -18,7 +18,7 @@ const api = axios.create({
   headers: {
     'Content-Type': 'application/json',
   },
-  timeout: 10000, // 10 saniye timeout
+  timeout: 30000, // 30 saniye timeout (Render cold start için)
 });
 
 // Request interceptor - token ekleme
@@ -153,16 +153,14 @@ api.interceptors.response.use(
         }
       }
     } else if (error.request) {
-      // İstek gönderildi ama yanıt alınamadı (network hatası)
+      // İstek gönderildi ama yanıt alınamadı (network hatası / timeout)
       const fullUrl = `${error.config?.baseURL}${error.config?.url}`;
-      console.error('❌ NETWORK ERROR:', {
+      console.warn('⚠️ NETWORK ERROR:', {
         Method: error.config?.method?.toUpperCase(),
         URL: fullUrl,
         Status: 'No Response',
         Error: error.message,
       });
-      // API isteğine cevap gelmediği durumlarda uygulamayı kapatma olayını tetikle
-      DeviceEventEmitter.emit('backend-connection-lost');
     } else {
       // İstek hazırlanırken hata oluştu
       console.error('❌ REQUEST ERROR:', error.message);

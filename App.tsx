@@ -75,7 +75,7 @@ function App() {
     }
   };
 
-  const checkBackendConnection = async (): Promise<boolean> => {
+  const checkBackendConnection = async (retries = 2): Promise<boolean> => {
     if (isCheckingConnection.current) {
       return true; // Zaten kontrol ediliyor, tekrar kontrol etme
     }
@@ -90,17 +90,21 @@ function App() {
         return false;
       }
 
-      // Backend'e ping at (health check endpoint)
-      try {
-        const response = await api.get('/health', { timeout: 5000 });
-        if (response.status === 200) {
-          console.log('✅ Backend bağlantısı aktif');
-          return true;
+      // Backend'e ping at (health check endpoint) - Render uyku modundan uyanırken gecikme olabilir
+      for (let attempt = 1; attempt <= retries; attempt++) {
+        try {
+          console.log(`📡 Backend bağlantı kontrolü (Deneme ${attempt}/${retries})...`);
+          const response = await api.get('/health', { timeout: 15000 });
+          if (response.status === 200) {
+            console.log('✅ Backend bağlantısı aktif');
+            return true;
+          }
+        } catch (apiError: any) {
+          console.log(`⚠️ Deneme ${attempt} başarısız:`, apiError.message);
+          if (attempt < retries) {
+            await new Promise((res) => setTimeout(res, 2000));
+          }
         }
-      } catch (apiError: any) {
-        // Timeout veya network hatası - backend'e ulaşılamıyor
-        console.log('❌ Backend bağlantı hatası:', apiError.message);
-        return false;
       }
 
       return false;
@@ -115,15 +119,25 @@ function App() {
   const handleConnectionLoss = () => {
     Alert.alert(
       'Bağlantı Hatası',
-      'Backend sunucusu ile bağlantı kesildi. Uygulama kapatılacak.',
+      'Sunucuya ulaşılamıyor. Sunucu uyku modundan uyanıyor olabilir veya internet bağlantınızda sorun olabilir.',
       [
         {
-          text: 'Tamam',
+          text: 'Tekrar Dene',
+          onPress: () => {
+            checkBackendConnection(3).then((isConnected) => {
+              if (!isConnected) {
+                handleConnectionLoss();
+              }
+            });
+          },
+        },
+        {
+          text: 'Kapat',
+          style: 'destructive',
           onPress: () => {
             if (Platform.OS === 'android') {
               BackHandler.exitApp();
             } else {
-              // iOS'ta programatik kapatma mümkün değil, ama en azından kullanıcıya bilgi verildi
               console.log('iOS: Uygulama kapatılamaz, kullanıcı manuel olarak kapatmalı');
             }
           },
@@ -135,7 +149,7 @@ function App() {
 
   const setupConnectionMonitoring = () => {
     // İlk kontrol
-    checkBackendConnection().then((isConnected) => {
+    checkBackendConnection(2).then((isConnected) => {
       if (!isConnected) {
         handleConnectionLoss();
       }
@@ -148,7 +162,7 @@ function App() {
         handleConnectionLoss();
       } else {
         // İnternet bağlantısı geri geldi, backend'i kontrol et
-        checkBackendConnection().then((isConnected) => {
+        checkBackendConnection(2).then((isConnected) => {
           if (!isConnected) {
             handleConnectionLoss();
           }
@@ -158,8 +172,12 @@ function App() {
 
     // Sunucudan veya API'den bağlantı hatası alındığında çalışacak event listener
     const unsubscribeApiError = DeviceEventEmitter.addListener('backend-connection-lost', () => {
-      console.log('❌ API isteğinde bağlantı hatası alındı, uygulama kapatılacak');
-      handleConnectionLoss();
+      console.log('⚠️ API isteğinde bağlantı hatası alındı, bağlantı kontrol ediliyor');
+      checkBackendConnection(1).then((isConnected) => {
+        if (!isConnected) {
+          handleConnectionLoss();
+        }
+      });
     });
 
     return () => {
