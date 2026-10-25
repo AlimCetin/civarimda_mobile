@@ -32,7 +32,7 @@ export const CampaignsScreen = () => {
 
     const handleClaimCode = async (campaign: any) => {
         try {
-            const result = await campaignService.claimCode(campaign._id);
+            const result = await campaignService.claimCode(campaign.id);
             Alert.alert('Tebrikler!', `İndirim kodunuz: ${result.code}\nBu kodu işletmede göstererek indiriminizi kullanabilirsiniz.`);
         } catch (error: any) {
             const msg = error.response?.data?.message || 'Kod alınamadı.';
@@ -59,7 +59,7 @@ export const CampaignsScreen = () => {
                 <FlatList
                     data={campaigns}
                     renderItem={renderItem}
-                    keyExtractor={(item) => item._id}
+                    keyExtractor={(item) => item.id}
                     contentContainerStyle={styles.list}
                     ListEmptyComponent={<Text style={styles.empty}>Bu şehirde henüz kampanya yok.</Text>}
                 />

@@ -103,7 +103,7 @@ export const UserManagementScreen: React.FC = () => {
     if (!selectedUser) return;
 
     try {
-      const userId = (selectedUser as any).id || (selectedUser as any)._id;
+      const userId = selectedUser.id;
       if (!userId) {
         showToast('Kullanıcı ID bulunamadı', 'error');
         return;
@@ -134,7 +134,7 @@ export const UserManagementScreen: React.FC = () => {
     if (!selectedUser) return;
 
     try {
-      const userId = (selectedUser as any).id || (selectedUser as any)._id;
+      const userId = selectedUser.id;
       if (!userId) {
         showToast('Kullanıcı ID bulunamadı', 'error');
         return;
@@ -152,7 +152,7 @@ export const UserManagementScreen: React.FC = () => {
     if (!selectedUser) return;
 
     try {
-      const userId = (selectedUser as any).id || (selectedUser as any)._id;
+      const userId = selectedUser.id;
       if (!userId) {
         showToast('Kullanıcı ID bulunamadı', 'error');
         return;
@@ -170,7 +170,7 @@ export const UserManagementScreen: React.FC = () => {
     if (!selectedUser) return;
 
     try {
-      const userId = (selectedUser as any).id || (selectedUser as any)._id;
+      const userId = selectedUser.id;
       if (!userId) {
         showToast('Kullanıcı ID bulunamadı', 'error');
         return;
@@ -248,7 +248,7 @@ export const UserManagementScreen: React.FC = () => {
       ) : (
         <FlatList
           data={users}
-          keyExtractor={(item) => (item as any).id || (item as any)._id || String(Math.random())}
+          keyExtractor={(item) => item.id || String(Math.random())}
           renderItem={renderUser}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
           onEndReached={() => {

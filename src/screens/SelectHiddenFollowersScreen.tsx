@@ -52,7 +52,7 @@ export const SelectHiddenFollowersScreen: React.FC = () => {
       const data = await userService.getFollowers('me');
       const normalizedFollowers = data.map((user: any) => ({
         ...user,
-        id: user._id || user.id,
+        id: user.id,
       }));
       setFollowers(normalizedFollowers);
     } catch (error) {

@@ -45,7 +45,7 @@ export const MessagesScreen: React.FC = () => {
     // Local state'i güncelle (unreadCount'u azalt) - ChatScreen açıldığında mesajlar okundu işaretlenecek
     setConversations((prev) =>
       prev.map((conv) =>
-        conv.id === conversationId || conv._id === conversationId
+        conv.id === conversationId
           ? { ...conv, unreadCount: 0 }
           : conv
       )
@@ -56,7 +56,7 @@ export const MessagesScreen: React.FC = () => {
 
   const getOtherUser = (participants: any[]) => {
     const currentUser = authService.getCurrentUser() as any;
-    const currentUserId = currentUser?._id || currentUser?.id;
+    const currentUserId = currentUser?.id;
     
     if (!currentUserId || !participants || participants.length === 0) {
       return null;
@@ -64,7 +64,7 @@ export const MessagesScreen: React.FC = () => {
     
     // Mevcut kullanıcıyı bul ve diğer kullanıcıyı döndür
     const otherUser = participants.find((p: any) => {
-      const participantId = p.id || p._id || p;
+      const participantId = p.id || p;
       return participantId !== currentUserId;
     });
     
@@ -91,7 +91,7 @@ export const MessagesScreen: React.FC = () => {
     <View style={styles.container}>
       <FlatList
         data={conversations}
-        keyExtractor={(item, index) => item.id || item._id || String(index)}
+        keyExtractor={(item, index) => item.id || String(index)}
         renderItem={({ item }) => {
           const otherUser = getOtherUser(item.participants);
           
@@ -99,14 +99,14 @@ export const MessagesScreen: React.FC = () => {
             return null; // Geçersiz conversation
           }
           
-          const otherUserId = otherUser.id || otherUser._id || otherUser;
+          const otherUserId = otherUser.id || otherUser;
           const otherUserName = otherUser.fullName || otherUser.username || 'Kullanıcı';
           const otherUserAvatar = otherUser.avatar || 'https://via.placeholder.com/60';
           
           return (
             <TouchableOpacity
               style={styles.item}
-              onPress={() => handleConversationPress(item.id || item._id || '', otherUserId)}>
+              onPress={() => handleConversationPress(item.id || '', otherUserId)}>
               <Image
                 source={{ uri: otherUserAvatar }}
                 style={styles.avatar}

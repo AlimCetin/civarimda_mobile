@@ -33,7 +33,7 @@ export const PlaceCard = ({ item, hideOptions = false }: { item: any, hideOption
         setIsLiked(newLiked);
         setLikeCount((c: number) => newLiked ? c + 1 : c - 1);
         try {
-            await api.post(`/places/${item.id || item._id}/like`);
+            await api.post(`/places/${item.id}/like`);
         } catch (e) {
             setIsLiked(!newLiked);
             setLikeCount((c: number) => newLiked ? c - 1 : c + 1);
@@ -76,7 +76,7 @@ export const PlaceCard = ({ item, hideOptions = false }: { item: any, hideOption
             label: 'Şikayet Et',
             destructive: true,
             onPress: () => navigation.navigate('ReportUser', {
-                reportedId: item.id || item._id,
+                reportedId: item.id,
                 type: 'place'
             })
         }
@@ -96,7 +96,7 @@ export const PlaceCard = ({ item, hideOptions = false }: { item: any, hideOption
                             style: 'destructive',
                             onPress: async () => {
                                 try {
-                                    await placeService.deletePlace(item.id || item._id);
+                                    await placeService.deletePlace(item.id);
                                     Alert.alert('Başarılı', 'Yer silindi.');
                                 } catch (e) {
                                     Alert.alert('Hata', 'Silme işlemi başarısız oldu.');
@@ -145,7 +145,7 @@ export const PlaceCard = ({ item, hideOptions = false }: { item: any, hideOption
                         />
                     </TouchableOpacity>
                     <TouchableOpacity onPress={() => navigation.navigate('ItemComments', {
-                        itemId: item.id || item._id,
+                        itemId: item.id,
                         itemType: 'places',
                     })}>
                         <Icon name="chatbubbles-outline" size={27} color="#424242" />
@@ -185,7 +185,7 @@ export const PlaceCard = ({ item, hideOptions = false }: { item: any, hideOption
                 </View>
 
                 <TouchableOpacity onPress={() => navigation.navigate('ItemComments', {
-                    itemId: item.id || item._id,
+                    itemId: item.id,
                     itemType: 'places',
                 })}>
                     {(item.commentCount || 0) > 0 ? (

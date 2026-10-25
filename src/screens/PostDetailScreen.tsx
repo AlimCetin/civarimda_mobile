@@ -57,39 +57,9 @@ export const PostDetailScreen: React.FC = () => {
 
       // Check if this is own post
       const currentUser = authService.getCurrentUser() as any;
-
-      // Current user ID - try both _id and id
-      let currentUserId = '';
-      if (currentUser) {
-        currentUserId = String(currentUser._id || currentUser.id || '');
-      }
-
-      // Post userId - backend sends both userId and user.id
-      let postUserId = '';
-      if (postData) {
-        postUserId = String(
-          postData.userId ||
-          (postData as any).user?.id ||
-          (postData as any).user?._id ||
-          ''
-        );
-      }
-
-      // Both must exist and match
+      const currentUserId = currentUser ? String(currentUser.id || '') : '';
+      const postUserId = postData ? String(postData.userId || (postData as any).user?.id || '') : '';
       const isOwn = Boolean(currentUserId && postUserId && currentUserId === postUserId);
-
-      console.log('🔍 DETAILED Ownership check:', {
-        currentUser_id: currentUser?._id,
-        currentUser_id_type: typeof currentUser?._id,
-        currentUser_id_value: currentUser?.id,
-        currentUserId_final: currentUserId,
-        postData_userId: postData.userId,
-        postData_userId_type: typeof postData.userId,
-        postData_user_id: (postData as any).user?.id,
-        postUserId_final: postUserId,
-        isOwn,
-        comparison: `"${currentUserId}" === "${postUserId}"`,
-      });
 
       setPost(postData);
       setIsOwnPost(isOwn);

@@ -15,11 +15,11 @@ import {
 import api from '../services/api';
 
 interface Comment {
-    _id: string;
+    id: string;
     text: string;
     createdAt: string;
     user?: {
-        _id: string;
+        id: string;
         fullName: string;
         profileImage?: string;
     };
@@ -124,7 +124,7 @@ export const ItemCommentModal: React.FC<ItemCommentModalProps> = ({
                     ) : (
                         <FlatList
                             data={comments}
-                            keyExtractor={item => item._id}
+                            keyExtractor={item => item.id}
                             renderItem={renderComment}
                             ListEmptyComponent={
                                 <Text style={styles.empty}>Henüz yorum yok. İlk yorumu sen yap!</Text>

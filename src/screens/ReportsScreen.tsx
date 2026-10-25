@@ -90,7 +90,7 @@ export const ReportsScreen: React.FC = () => {
 
   const handleReportPress = async (report: Report) => {
     try {
-      const reportId = (report as any).id || (report as any)._id;
+      const reportId = report.id;
       if (!reportId) {
         showToast('Şikayet ID bulunamadı', 'error');
         return;
@@ -109,7 +109,7 @@ export const ReportsScreen: React.FC = () => {
     if (!selectedReport) return;
 
     try {
-      const reportId = (selectedReport as any).id || (selectedReport as any)._id;
+      const reportId = selectedReport.id;
       if (!reportId) {
         showToast('Şikayet ID bulunamadı', 'error');
         return;
@@ -229,7 +229,7 @@ export const ReportsScreen: React.FC = () => {
   };
 
   const renderReport = ({ item }: { item: Report }) => {
-    const reportId = (item as any).id || (item as any)._id;
+    const reportId = item.id;
     return (
       <TouchableOpacity
         style={styles.reportCard}
@@ -306,7 +306,7 @@ export const ReportsScreen: React.FC = () => {
       ) : (
         <FlatList
           data={reports}
-          keyExtractor={(item) => (item as any).id || (item as any)._id || String(Math.random())}
+          keyExtractor={(item) => item.id || String(Math.random())}
           renderItem={renderReport}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
           onEndReached={() => {

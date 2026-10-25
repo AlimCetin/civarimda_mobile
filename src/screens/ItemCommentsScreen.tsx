@@ -74,7 +74,7 @@ export const ItemCommentsScreen: React.FC = () => {
             <View style={[styles.innerContainer, Platform.OS === 'android' && { paddingBottom: keyboardHeight }]}>
                 <FlatList
                     data={comments}
-                    keyExtractor={(item) => item._id}
+                    keyExtractor={(item) => item.id}
                     renderItem={({ item }) => {
                         const user = item.user || {};
                         return (

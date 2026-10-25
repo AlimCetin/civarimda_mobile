@@ -34,7 +34,7 @@ export const BlockedUsersScreen: React.FC = () => {
       const data = await userService.getBlockedUsers();
       const normalizedUsers = data.map((user: any) => ({
         ...user,
-        id: user._id || user.id,
+        id: user.id,
       }));
       setBlockedUsers(normalizedUsers);
     } catch (error) {

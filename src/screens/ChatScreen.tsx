@@ -117,7 +117,7 @@ export const ChatScreen: React.FC = () => {
 
     socketRef.current.on('newMessage', (message: Message) => {
       setMessages((prev) => {
-        const exists = prev.some((m) => m.id === message.id || m._id === message._id);
+        const exists = prev.some((m) => m.id === message.id);
         if (exists) return prev;
         return [...prev, message];
       });
@@ -149,15 +149,15 @@ export const ChatScreen: React.FC = () => {
 
       const existingConversation = conversations.find((conv: any) =>
         conv.participants.some((p: any) => {
-          const participantId = typeof p === 'object' ? p._id || p.id : p;
+          const participantId = typeof p === 'object' ? p.id : p;
           return participantId === receiverId;
         })
       );
 
       if (existingConversation) {
         const conv = existingConversation as any;
-        console.log('✅ Mevcut conversation bulundu:', conv._id || conv.id);
-        const convId = conv._id || conv.id;
+        console.log('✅ Mevcut conversation bulundu:', conv.id);
+        const convId = conv.id;
         setActiveConversationId(convId);
         loadMessages(convId);
       } else {
@@ -178,8 +178,7 @@ export const ChatScreen: React.FC = () => {
       const messagesData = response.messages || response;
 
       const normalizedMessages = Array.isArray(messagesData) ? messagesData.map((msg: any) => ({
-        id: msg._id || msg.id,
-        _id: msg._id || msg.id,
+        id: msg.id,
         conversationId: msg.conversationId || convId,
         senderId: String(msg.senderId || ''),
         receiverId: String(msg.receiverId || ''),
@@ -219,7 +218,7 @@ export const ChatScreen: React.FC = () => {
 
       let targetReceiverId = receiverId;
       const currentUser = currentUserRef.current as any;
-      const currentUserId = currentUser?._id || currentUser?.id;
+      const currentUserId = currentUser?.id;
 
       if (!targetReceiverId && messages.length > 0) {
         const firstMessage = messages[0];
@@ -236,8 +235,7 @@ export const ChatScreen: React.FC = () => {
         const currentUserIdString = String(currentUserId || '');
 
         const formattedMessage: Message = {
-          id: response._id?.toString() || response.id?.toString() || '',
-          _id: response._id?.toString() || response.id?.toString() || '',
+          id: response.id?.toString() || '',
           conversationId: response.conversationId || activeConversationId || '',
           senderId: response.senderId || currentUserIdString,
           receiverId: response.receiverId || targetReceiverId,
@@ -273,7 +271,7 @@ export const ChatScreen: React.FC = () => {
   const renderMessage = ({ item }: { item: Message }) => {
     // currentUserRef kullanarak performans iyileştirmesi
     const currentUser = currentUserRef.current;
-    const currentUserIdRaw = (currentUser as any)?._id || (currentUser as any)?.id;
+    const currentUserIdRaw = (currentUser as any)?.id;
     const currentUserId = currentUserIdRaw ? String(currentUserIdRaw).trim() : '';
 
     let senderIdRaw: any = null;
@@ -281,7 +279,7 @@ export const ChatScreen: React.FC = () => {
       senderIdRaw = item.senderId;
     } else if (item.sender) {
       const senderObj = item.sender as any;
-      senderIdRaw = senderObj?.id || senderObj?._id;
+      senderIdRaw = senderObj?.id;
     }
 
     const senderId = senderIdRaw ? String(senderIdRaw).trim() : '';
@@ -327,7 +325,7 @@ export const ChatScreen: React.FC = () => {
           <FlatList
             ref={flatListRef}
             data={messages}
-            keyExtractor={(item, index) => item.id || item._id || `message-${index}-${item.createdAt}`}
+            keyExtractor={(item, index) => item.id || `message-${index}-${item.createdAt}`}
             renderItem={renderMessage}
             contentContainerStyle={[
               styles.messagesList,

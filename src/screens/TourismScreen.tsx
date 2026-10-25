@@ -44,7 +44,7 @@ export const TourismScreen = () => {
                 <FlatList
                     data={places}
                     renderItem={renderItem}
-                    keyExtractor={(item) => item._id}
+                    keyExtractor={(item) => item.id}
                     contentContainerStyle={styles.list}
                     ListEmptyComponent={<Text style={styles.empty}>Bu şehirde henüz turistik yer eklenmemiş.</Text>}
                 />

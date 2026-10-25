@@ -1,6 +1,5 @@
 export interface User {
   id: string;
-  _id?: string;
   email?: string;
   username: string;
   fullName: string;
@@ -71,7 +70,6 @@ export interface ConfessionComment {
 
 export interface Message {
   id: string;
-  _id?: string;
   conversationId?: string;
   senderId: string;
   receiverId: string;
@@ -81,7 +79,6 @@ export interface Message {
   read: boolean;
   sender?: {
     id: string;
-    _id?: string;
     fullName: string;
     username: string;
     avatar?: string | null;
@@ -90,7 +87,6 @@ export interface Message {
 
 export interface Conversation {
   id: string;
-  _id?: string; // Backend'den gelebilir
   participants: User[];
   lastMessage?: Message;
   lastMessageAt?: string;

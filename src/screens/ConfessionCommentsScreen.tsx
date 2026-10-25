@@ -51,7 +51,7 @@ export const ConfessionCommentsScreen: React.FC = () => {
 
             // Ownership check
             const currentUser = authService.getCurrentUser() as any;
-            const currentUserId = currentUser?._id || currentUser?.id;
+            const currentUserId = currentUser?.id;
             const authorId = (confessionData as any).userId;
 
             setIsOwnConfession(Boolean(currentUserId && authorId && currentUserId === authorId));

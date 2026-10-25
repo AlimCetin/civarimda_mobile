@@ -130,31 +130,31 @@ export const HomeScreen: React.FC = () => {
   }).current;
 
   const handleLike = async (postId: string) => {
-    const post = posts.find((p) => (p.id || p._id) === postId);
+    const post = posts.find((p) => p.id === postId);
     if (!post) return;
     const wasLiked = post.isLiked;
-    setPosts(posts.map((p) => (p.id || p._id) === postId ? { ...p, isLiked: !wasLiked, likeCount: wasLiked ? (p.likeCount || 0) - 1 : (p.likeCount || 0) + 1 } : p));
+    setPosts(posts.map((p) => p.id === postId ? { ...p, isLiked: !wasLiked, likeCount: wasLiked ? (p.likeCount || 0) - 1 : (p.likeCount || 0) + 1 } : p));
     try {
       if (wasLiked) await postService.unlikePost(postId); else await postService.likePost(postId);
     } catch (error) {
-      setPosts(posts.map((p) => (p.id || p._id) === postId ? { ...p, isLiked: wasLiked, likeCount: wasLiked ? (p.likeCount || 0) + 1 : (p.likeCount || 0) - 1 } : p));
+      setPosts(posts.map((p) => p.id === postId ? { ...p, isLiked: wasLiked, likeCount: wasLiked ? (p.likeCount || 0) + 1 : (p.likeCount || 0) - 1 } : p));
     }
   };
 
   const handleSave = async (postId: string) => {
-    const post = posts.find((p) => (p.id || p._id) === postId);
+    const post = posts.find((p) => p.id === postId);
     if (!post) return;
     const wasSaved = post.isSaved || false;
-    setPosts(posts.map((p) => (p.id || p._id) === postId ? { ...p, isSaved: !wasSaved } : p));
+    setPosts(posts.map((p) => p.id === postId ? { ...p, isSaved: !wasSaved } : p));
     try {
       if (wasSaved) await postService.unsavePost(postId); else await postService.savePost(postId);
     } catch (error) {
-      setPosts(posts.map((p) => (p.id || p._id) === postId ? { ...p, isSaved: wasSaved } : p));
+      setPosts(posts.map((p) => p.id === postId ? { ...p, isSaved: wasSaved } : p));
     }
   };
 
   const handleShare = async (postId: string) => {
-    const post = posts.find((p) => (p.id || p._id) === postId);
+    const post = posts.find((p) => p.id === postId);
     if (!post) return;
     try {
       const shareMessage = post.caption || 'Bir gönderi paylaştı';
@@ -166,7 +166,7 @@ export const HomeScreen: React.FC = () => {
 
   const handleClaimCode = async (campaign: any) => {
     try {
-      const result = await campaignService.claimCode(campaign._id);
+      const result = await campaignService.claimCode(campaign.id);
       Alert.alert('Tebrikler!', `İndirim kodunuz: ${result.code}\nBu kodu işletmede göstererek indiriminizi kullanabilirsiniz.`);
     } catch (error: any) {
       const msg = error.response?.data?.message || 'Kod alınamadı.';
@@ -218,7 +218,7 @@ export const HomeScreen: React.FC = () => {
       )}
       <FlatList
         data={posts}
-        keyExtractor={(item, index) => item.id || item._id || index.toString()}
+        keyExtractor={(item, index) => item.id || index.toString()}
         renderItem={({ item }) => {
           if (item.type === 'ad') return <AdCard ad={item} />;
           if (item.type === 'campaign') return <CampaignCard item={item} onClaim={handleClaimCode} hideOptions={true} />;
@@ -231,7 +231,7 @@ export const HomeScreen: React.FC = () => {
               onSave={handleSave}
               onShare={handleShare}
               onProfilePress={handleProfilePress}
-              isVisible={visiblePostIds.includes(item.id || item._id)}
+              isVisible={visiblePostIds.includes(item.id)}
             />
           );
         }}

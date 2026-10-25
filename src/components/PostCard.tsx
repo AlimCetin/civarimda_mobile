@@ -40,7 +40,7 @@ export const PostCard: React.FC<Props> = ({
   const { showToast } = useToast();
   const [isActionSheetVisible, setIsActionSheetVisible] = useState(false);
   const user = post.user || { username: 'Unknown', avatar: null, fullName: 'Unknown' };
-  const userId = typeof post.userId === 'string' ? post.userId : ((post.userId as any)?._id?.toString() || (post.userId as any)?.toString() || '');
+  const userId = typeof post.userId === 'string' ? post.userId : ((post.userId as any)?.id?.toString() || (post.userId as any)?.toString() || '');
 
   const [isPaused, setIsPaused] = useState(true);
   const isFocused = useIsFocused();

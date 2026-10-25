@@ -63,7 +63,7 @@ export const ProfileScreen: React.FC = () => {
     try {
       // Mevcut kullanıcıyı al
       const currentUser = authService.getCurrentUser() as any;
-      const currentUserId = currentUser?._id || currentUser?.id;
+      const currentUserId = currentUser?.id;
 
       // userId 'current-user-id' veya 'me' ise mevcut kullanıcıyı al
       const isViewingOwnProfile = userId === 'current-user-id' || userId === 'me';
@@ -80,7 +80,7 @@ export const ProfileScreen: React.FC = () => {
       }));
 
       console.log('👤 Backend\'den gelen user data:', {
-        id: (userData as any)._id || userData.id,
+        id: userData.id,
         followerCount: userData.followerCount,
         followingCount: userData.followingCount,
         isFollowing: userData.isFollowing,
@@ -88,10 +88,10 @@ export const ProfileScreen: React.FC = () => {
         following: (userData as any).following?.length,
       });
 
-      // Backend'den gelen user objesini normalize et (_id -> id)
+      // Backend'den gelen user objesini normalize et
       const normalizedUser: User = {
         ...userData,
-        id: (userData as any)._id || userData.id,
+        id: userData.id,
         followerCount: userData.followerCount ?? ((userData as any).followers?.length || 0),
         followingCount: userData.followingCount ?? ((userData as any).following?.length || 0),
         isFollowing: userData.isFollowing ?? false,

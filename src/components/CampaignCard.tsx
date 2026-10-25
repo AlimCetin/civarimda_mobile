@@ -27,7 +27,7 @@ export const CampaignCard = ({ item, onClaim, hideOptions = false }: { item: any
         setIsLiked(newLiked);
         setLikeCount((c: number) => newLiked ? c + 1 : c - 1);
         try {
-            await api.post(`/campaigns/${item.id || item._id}/like`);
+            await api.post(`/campaigns/${item.id}/like`);
         } catch (e) {
             setIsLiked(!newLiked);
             setLikeCount((c: number) => newLiked ? c - 1 : c + 1);
@@ -70,7 +70,7 @@ export const CampaignCard = ({ item, onClaim, hideOptions = false }: { item: any
             label: 'Şikayet Et',
             destructive: true,
             onPress: () => navigation.navigate('ReportUser', {
-                reportedId: item.id || item._id,
+                reportedId: item.id,
                 type: 'campaign'
             })
         }
@@ -90,7 +90,7 @@ export const CampaignCard = ({ item, onClaim, hideOptions = false }: { item: any
                             style: 'destructive',
                             onPress: async () => {
                                 try {
-                                    await campaignService.deleteCampaign(item.id || item._id);
+                                    await campaignService.deleteCampaign(item.id);
                                     Alert.alert('Başarılı', 'Kampanya silindi.');
                                 } catch (e) {
                                     Alert.alert('Hata', 'Silme işlemi başarısız oldu.');
@@ -140,7 +140,7 @@ export const CampaignCard = ({ item, onClaim, hideOptions = false }: { item: any
                         />
                     </TouchableOpacity>
                     <TouchableOpacity onPress={() => navigation.navigate('ItemComments', {
-                        itemId: item.id || item._id,
+                        itemId: item.id,
                         itemType: 'campaigns',
                     })}>
                         <Icon name="chatbubbles-outline" size={27} color="#424242" />
@@ -170,7 +170,7 @@ export const CampaignCard = ({ item, onClaim, hideOptions = false }: { item: any
                 <Text style={styles.description} numberOfLines={2}>{item.description}</Text>
 
                 <TouchableOpacity onPress={() => navigation.navigate('ItemComments', {
-                    itemId: item.id || item._id,
+                    itemId: item.id,
                     itemType: 'campaigns',
                 })}>
                     {(item.commentCount || 0) > 0 ? (

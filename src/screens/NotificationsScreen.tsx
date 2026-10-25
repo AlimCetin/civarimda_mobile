@@ -84,7 +84,7 @@ export const NotificationsScreen: React.FC = () => {
             console.log('✅ PostId zaten string:', postId);
           } else if (typeof notification.postId === 'object' && notification.postId !== null) {
             const postObj = notification.postId as any;
-            postId = postObj?.id || postObj?._id || postObj?.toString() || '';
+            postId = postObj?.id || postObj?.toString() || '';
             console.warn('⚠️ PostId obje idi, dönüştürüldü:', postId);
             console.warn('⚠️ Obje içeriği:', JSON.stringify(postObj));
           } else {

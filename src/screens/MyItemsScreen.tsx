@@ -51,7 +51,7 @@ const MyItemsScreen = () => {
                             } else {
                                 await placeService.deletePlace(id);
                             }
-                            setItems(prev => prev.filter(item => item._id !== id));
+                            setItems(prev => prev.filter(item => item.id !== id));
                             Alert.alert('Başarılı', 'Kayıt silindi.');
                         } catch (error) {
                             Alert.alert('Hata', 'Silme işlemi başarısız oldu.');
@@ -78,7 +78,7 @@ const MyItemsScreen = () => {
                 <TouchableOpacity style={styles.actionButton} onPress={() => handleEdit(item)}>
                     <Icon name="create-outline" size={24} color="#3897f0" />
                 </TouchableOpacity>
-                <TouchableOpacity style={[styles.actionButton, styles.deleteButton]} onPress={() => handleDelete(item._id)}>
+                <TouchableOpacity style={[styles.actionButton, styles.deleteButton]} onPress={() => handleDelete(item.id)}>
                     <Icon name="trash-outline" size={24} color="#ed4956" />
                 </TouchableOpacity>
             </View>
@@ -110,7 +110,7 @@ const MyItemsScreen = () => {
                 <FlatList
                     data={items}
                     renderItem={renderItem}
-                    keyExtractor={item => item._id}
+                    keyExtractor={item => item.id}
                     ListEmptyComponent={
                         <View style={styles.emptyContainer}>
                             <Icon name="document-text-outline" size={64} color="#dbdbdb" />

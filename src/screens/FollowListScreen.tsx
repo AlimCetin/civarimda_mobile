@@ -34,7 +34,7 @@ export const FollowListScreen: React.FC = () => {
       // Normalize user data
       const normalizedUsers = data.map((user: any) => ({
         ...user,
-        id: user._id || user.id,
+        id: user.id,
       }));
       
       setUsers(normalizedUsers);

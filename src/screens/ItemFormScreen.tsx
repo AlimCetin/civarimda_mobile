@@ -74,13 +74,13 @@ const ItemFormScreen = () => {
                 if (!dataToSave.endDate) delete (dataToSave as any).endDate;
 
                 if (isEdit) {
-                    await campaignService.updateCampaign(item._id, dataToSave);
+                    await campaignService.updateCampaign(item.id, dataToSave);
                 } else {
                     await campaignService.createCampaign(dataToSave);
                 }
             } else {
                 if (isEdit) {
-                    await placeService.updatePlace(item._id, dataToSave);
+                    await placeService.updatePlace(item.id, dataToSave);
                 } else {
                     await placeService.createPlace(dataToSave);
                 }

@@ -239,7 +239,7 @@ export const AdsManagementScreen: React.FC = () => {
       };
 
       if (editingAd) {
-        const adId = (editingAd as any).id || (editingAd as any)._id;
+        const adId = editingAd.id;
         if (!adId) {
           showToast('Reklam ID bulunamadı', 'error');
           setLoading(false);
@@ -270,7 +270,7 @@ export const AdsManagementScreen: React.FC = () => {
   const confirmDelete = async () => {
     if (!deletingAd) return;
     try {
-      const adId = (deletingAd as any).id || (deletingAd as any)._id;
+      const adId = deletingAd.id;
       if (!adId) {
         showToast('Reklam ID bulunamadı', 'error');
         return;
@@ -375,7 +375,7 @@ export const AdsManagementScreen: React.FC = () => {
       ) : (
         <FlatList
           data={ads}
-          keyExtractor={(item) => (item as any).id || (item as any)._id || String(Math.random())}
+          keyExtractor={(item) => item.id || String(Math.random())}
           renderItem={renderAd}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
           ListEmptyComponent={
