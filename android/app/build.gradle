@@ -121,6 +121,22 @@ android {
     }
 }
 
+// Terminalden 'gradlew bundleRelease' çalıştırıldığında AAB dosyasını otomatik civarimda-release.aab yapar
+tasks.matching { it.name == "bundleRelease" }.configureEach {
+    doLast {
+        def bundleDir = file("${project.buildDir}/outputs/bundle/release")
+        def defaultFile = file("${bundleDir}/app-release.aab")
+        def targetFile = file("${bundleDir}/civarimda-release.aab")
+        if (defaultFile.exists()) {
+            if (targetFile.exists()) {
+                targetFile.delete()
+            }
+            defaultFile.renameTo(targetFile)
+            println("📦 AAB dosyası otomatik olarak adlandırıldı: ${targetFile.name}")
+        }
+    }
+}
+
 dependencies {
     // The version of react-native is set by the React Native Gradle Plugin
     implementation("com.facebook.react:react-android")
