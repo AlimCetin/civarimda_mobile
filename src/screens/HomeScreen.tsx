@@ -11,6 +11,7 @@ import {
   Text,
   Platform,
   ActivityIndicator,
+  Image,
 } from 'react-native';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/Ionicons';
@@ -184,6 +185,9 @@ export const HomeScreen: React.FC = () => {
         <Text style={styles.cityText}>{city || 'Konum aranıyor...'}</Text>
       </View>
       <View style={styles.header}>
+        <View style={styles.logoWrapper}>
+          <Image source={require('../../assets/logo.png')} style={styles.logoImage} resizeMode="contain" />
+        </View>
         <TouchableOpacity style={styles.searchContainer} onPress={handleSearchPress} activeOpacity={0.7}>
           <Icon name="search-outline" size={24} color="#757575" />
           <View style={styles.searchPlaceholder}>
@@ -245,6 +249,8 @@ const styles = StyleSheet.create({
   cityBar: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#fff', paddingHorizontal: 12, paddingVertical: 5, borderBottomWidth: 1, borderBottomColor: '#f0f0f0' },
   cityText: { fontSize: 12, color: '#666', marginLeft: 4, fontWeight: '500' },
   header: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#fff', paddingHorizontal: 12, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#dbdbdb' },
+  logoWrapper: { width: 34, height: 34, borderRadius: 8, overflow: 'hidden', marginRight: 10 },
+  logoImage: { width: '100%', height: '100%' },
   searchContainer: { flex: 1, flexDirection: 'row', alignItems: 'center', backgroundColor: '#f0f0f0', paddingHorizontal: 12, borderRadius: 8, marginRight: 10, height: 36 },
   searchPlaceholder: { flex: 1 },
   searchInput: { flex: 1, fontSize: 14, color: '#000' },

@@ -10,8 +10,11 @@ import {
   KeyboardAvoidingView,
   Platform,
   ScrollView,
+  Image,
+  StatusBar,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
+import Icon from 'react-native-vector-icons/Ionicons';
 import { useToast } from '../context/ToastContext';
 import { authService } from '../services/authService';
 
@@ -21,6 +24,7 @@ export const RegisterScreen: React.FC = () => {
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
 
   const handleRegister = async () => {
@@ -87,62 +91,121 @@ export const RegisterScreen: React.FC = () => {
     <KeyboardAvoidingView
       style={styles.container}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <StatusBar barStyle="light-content" backgroundColor="#0b1b32" />
       <ScrollView
         contentContainerStyle={styles.scrollContent}
-        keyboardShouldPersistTaps="handled">
-        <View style={styles.content}>
-          <Text style={styles.title}>Hesap Oluştur</Text>
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}>
+        
+        {/* Header & Logo */}
+        <View style={styles.headerSection}>
+          <View style={styles.logoContainer}>
+            <Image
+              source={require('../../assets/logo.png')}
+              style={styles.logoImage}
+              resizeMode="contain"
+            />
+          </View>
+          <Text style={styles.appTitle}>Civarımda</Text>
+          <Text style={styles.appTagline}>Aramıza katılın ve şehrinizi keşfedin</Text>
+        </View>
 
-          <TextInput
-            style={styles.input}
-            placeholder="Ad Soyad"
-            value={fullName}
-            onChangeText={setFullName}
-            autoCapitalize="words"
-            autoCorrect={false}
-            editable={!loading}
-          />
+        {/* Form Card */}
+        <View style={styles.formCard}>
+          <Text style={styles.formTitle}>Hesap Oluştur</Text>
+          <Text style={styles.formSubtitle}>Yeni bir hesap ile hemen başlayın</Text>
 
-          <TextInput
-            style={styles.input}
-            placeholder="E-posta"
-            value={email}
-            onChangeText={setEmail}
-            keyboardType="email-address"
-            autoCapitalize="none"
-            autoCorrect={false}
-            editable={!loading}
-          />
+          {/* Full Name Input */}
+          <View style={styles.inputGroup}>
+            <Text style={styles.inputLabel}>Ad Soyad</Text>
+            <View style={styles.inputWrapper}>
+              <Icon name="person-outline" size={20} color="#64748b" style={styles.inputIcon} />
+              <TextInput
+                style={styles.inputField}
+                placeholder="Ahmet Yılmaz"
+                placeholderTextColor="#94a3b8"
+                value={fullName}
+                onChangeText={setFullName}
+                autoCapitalize="words"
+                autoCorrect={false}
+                editable={!loading}
+              />
+            </View>
+          </View>
 
-          <TextInput
-            style={styles.input}
-            placeholder="Şifre"
-            value={password}
-            onChangeText={setPassword}
-            secureTextEntry
-            autoCapitalize="none"
-            autoCorrect={false}
-            editable={!loading}
-          />
+          {/* Email Input */}
+          <View style={styles.inputGroup}>
+            <Text style={styles.inputLabel}>E-posta</Text>
+            <View style={styles.inputWrapper}>
+              <Icon name="mail-outline" size={20} color="#64748b" style={styles.inputIcon} />
+              <TextInput
+                style={styles.inputField}
+                placeholder="ornek@email.com"
+                placeholderTextColor="#94a3b8"
+                value={email}
+                onChangeText={setEmail}
+                keyboardType="email-address"
+                autoCapitalize="none"
+                autoCorrect={false}
+                editable={!loading}
+              />
+            </View>
+          </View>
 
+          {/* Password Input */}
+          <View style={styles.inputGroup}>
+            <Text style={styles.inputLabel}>Şifre</Text>
+            <View style={styles.inputWrapper}>
+              <Icon name="lock-closed-outline" size={20} color="#64748b" style={styles.inputIcon} />
+              <TextInput
+                style={styles.inputField}
+                placeholder="••••••••"
+                placeholderTextColor="#94a3b8"
+                value={password}
+                onChangeText={setPassword}
+                secureTextEntry={!showPassword}
+                autoCapitalize="none"
+                autoCorrect={false}
+                editable={!loading}
+              />
+              <TouchableOpacity
+                onPress={() => setShowPassword(!showPassword)}
+                style={styles.eyeButton}
+                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+                <Icon
+                  name={showPassword ? 'eye-outline' : 'eye-off-outline'}
+                  size={20}
+                  color="#64748b"
+                />
+              </TouchableOpacity>
+            </View>
+          </View>
+
+          {/* Register Button */}
           <TouchableOpacity
-            style={[styles.button, loading && styles.buttonDisabled]}
+            style={[styles.registerButton, loading && styles.buttonDisabled]}
             onPress={handleRegister}
-            disabled={loading}>
+            disabled={loading}
+            activeOpacity={0.85}>
             {loading ? (
               <ActivityIndicator color="#fff" />
             ) : (
-              <Text style={styles.buttonText}>Kayıt Ol</Text>
+              <View style={styles.buttonInner}>
+                <Text style={styles.registerButtonText}>Hesap Oluştur</Text>
+                <Icon name="person-add-outline" size={20} color="#fff" style={{ marginLeft: 8 }} />
+              </View>
             )}
           </TouchableOpacity>
 
-          <View style={styles.loginLinkContainer}>
-            <Text style={styles.loginLinkText}>Zaten hesabın var mı? </Text>
+          {/* Login Link */}
+          <View style={styles.loginContainer}>
+            <Text style={styles.loginPromptText}>Zaten bir hesabınız var mı? </Text>
             <TouchableOpacity onPress={navigateToLogin} disabled={loading}>
-              <Text style={styles.loginLink}>Giriş Yap</Text>
+              <Text style={styles.loginButtonText}>Giriş Yap</Text>
             </TouchableOpacity>
           </View>
         </View>
+
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -151,60 +214,142 @@ export const RegisterScreen: React.FC = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#fff',
+    backgroundColor: '#0b1b32',
   },
   scrollContent: {
     flexGrow: 1,
+    justifyContent: 'space-between',
   },
-  content: {
-    flex: 1,
-    justifyContent: 'center',
-    padding: 20,
-  },
-  title: {
-    fontSize: 32,
-    fontWeight: 'bold',
-    textAlign: 'center',
-    marginBottom: 40,
-    color: '#000',
-  },
-  input: {
-    backgroundColor: '#fafafa',
-    borderWidth: 1,
-    borderColor: '#dbdbdb',
-    borderRadius: 4,
-    padding: 12,
-    marginBottom: 12,
-    fontSize: 16,
-  },
-  button: {
-    backgroundColor: '#0095f6',
-    borderRadius: 4,
-    padding: 14,
+  headerSection: {
     alignItems: 'center',
-    marginTop: 12,
+    paddingTop: Platform.OS === 'ios' ? 55 : 35,
+    paddingBottom: 25,
+    paddingHorizontal: 20,
+  },
+  logoContainer: {
+    width: 80,
+    height: 80,
+    borderRadius: 18,
+    overflow: 'hidden',
+    backgroundColor: '#0f2442',
+    elevation: 8,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    marginBottom: 12,
+  },
+  logoImage: {
+    width: '100%',
+    height: '100%',
+  },
+  appTitle: {
+    fontSize: 26,
+    fontWeight: '800',
+    color: '#ffffff',
+    letterSpacing: 0.5,
+  },
+  appTagline: {
+    fontSize: 13,
+    color: '#94a3b8',
+    marginTop: 4,
+    textAlign: 'center',
+  },
+  formCard: {
+    flex: 1,
+    backgroundColor: '#ffffff',
+    borderTopLeftRadius: 32,
+    borderTopRightRadius: 32,
+    paddingHorizontal: 24,
+    paddingTop: 28,
+    paddingBottom: 36,
+    elevation: 12,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: -4 },
+    shadowOpacity: 0.1,
+    shadowRadius: 12,
+  },
+  formTitle: {
+    fontSize: 22,
+    fontWeight: '700',
+    color: '#0f172a',
+    marginBottom: 4,
+  },
+  formSubtitle: {
+    fontSize: 13,
+    color: '#64748b',
+    marginBottom: 20,
+  },
+  inputGroup: {
+    marginBottom: 16,
+  },
+  inputLabel: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#334155',
+    marginBottom: 6,
+  },
+  inputWrapper: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#f8fafc',
+    borderWidth: 1.5,
+    borderColor: '#e2e8f0',
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    height: 50,
+  },
+  inputIcon: {
+    marginRight: 10,
+  },
+  inputField: {
+    flex: 1,
+    fontSize: 14,
+    color: '#0f172a',
+    paddingVertical: 0,
+  },
+  eyeButton: {
+    padding: 6,
+  },
+  registerButton: {
+    backgroundColor: '#0095f6',
+    borderRadius: 14,
+    height: 52,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginTop: 10,
+    elevation: 3,
+    shadowColor: '#0095f6',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.35,
+    shadowRadius: 8,
   },
   buttonDisabled: {
-    opacity: 0.6,
+    opacity: 0.65,
   },
-  buttonText: {
-    color: '#fff',
+  buttonInner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  registerButtonText: {
+    color: '#ffffff',
     fontSize: 16,
-    fontWeight: '600',
+    fontWeight: '700',
   },
-  loginLinkContainer: {
+  loginContainer: {
     flexDirection: 'row',
     justifyContent: 'center',
+    alignItems: 'center',
     marginTop: 20,
   },
-  loginLinkText: {
-    color: '#262626',
+  loginPromptText: {
+    color: '#64748b',
     fontSize: 14,
   },
-  loginLink: {
+  loginButtonText: {
     color: '#0095f6',
     fontSize: 14,
-    fontWeight: '600',
+    fontWeight: '700',
   },
 });
 

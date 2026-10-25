@@ -9,8 +9,8 @@ async function generateIcons() {
     // Sharp'ı dinamik olarak import et
     const sharp = require('sharp');
     
-    const svgPath = path.join(__dirname, '../assets/app-icon.svg');
-    const svgBuffer = fs.readFileSync(svgPath);
+    const iconSourcePath = path.join(__dirname, '../assets/logo.png');
+    const imgBuffer = fs.readFileSync(iconSourcePath);
 
     // Android icon boyutları (mipmap density)
     const androidSizes = {
@@ -46,7 +46,7 @@ async function generateIcons() {
       }
 
       // Normal icon
-      await sharp(svgBuffer)
+      await sharp(imgBuffer)
         .resize(size, size, {
           fit: 'contain',
           background: { r: 255, g: 255, b: 255, alpha: 1 }
@@ -55,7 +55,7 @@ async function generateIcons() {
         .toFile(path.join(folderPath, 'ic_launcher.png'));
 
       // Round icon (yuvarlatılmış köşeler)
-      const roundedIcon = await sharp(svgBuffer)
+      const roundedIcon = await sharp(imgBuffer)
         .resize(size, size, {
           fit: 'contain',
           background: { r: 255, g: 255, b: 255, alpha: 1 }
@@ -113,7 +113,7 @@ async function generateIcons() {
     };
 
     for (const [filename, size] of Object.entries(iosSizes)) {
-      await sharp(svgBuffer)
+      await sharp(imgBuffer)
         .resize(size, size, {
           fit: 'contain',
           background: { r: 255, g: 255, b: 255, alpha: 1 }

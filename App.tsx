@@ -4,7 +4,7 @@
  */
 
 import React, { useState, useEffect, useRef } from 'react';
-import { StatusBar, useColorScheme, ActivityIndicator, View, Alert, BackHandler, Platform, AppState, AppStateStatus, DeviceEventEmitter } from 'react-native';
+import { StatusBar, useColorScheme, ActivityIndicator, View, Alert, BackHandler, Platform, AppState, AppStateStatus, DeviceEventEmitter, Image, Text } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import NetInfo from '@react-native-community/netinfo';
 import { AppNavigator } from './src/navigation/AppNavigator';
@@ -188,8 +188,35 @@ function App() {
 
   if (isLoading) {
     return (
-      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#fff' }}>
-        <ActivityIndicator size="large" color="#0095f6" />
+      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#0b1b32' }}>
+        <StatusBar barStyle="light-content" backgroundColor="#0b1b32" />
+        <View
+          style={{
+            width: 100,
+            height: 100,
+            borderRadius: 22,
+            overflow: 'hidden',
+            backgroundColor: '#0f2442',
+            elevation: 8,
+            shadowColor: '#000',
+            shadowOffset: { width: 0, height: 4 },
+            shadowOpacity: 0.3,
+            shadowRadius: 8,
+            marginBottom: 20,
+          }}>
+          <Image
+            source={require('./assets/logo.png')}
+            style={{ width: '100%', height: '100%' }}
+            resizeMode="contain"
+          />
+        </View>
+        <Text style={{ fontSize: 26, fontWeight: '800', color: '#ffffff', letterSpacing: 0.5, marginBottom: 6 }}>
+          Civarımda
+        </Text>
+        <Text style={{ fontSize: 13, color: '#94a3b8', marginBottom: 28 }}>
+          Şehrinizdeki gelişmelerden haberdar olun
+        </Text>
+        <ActivityIndicator size="small" color="#0095f6" />
       </View>
     );
   }
