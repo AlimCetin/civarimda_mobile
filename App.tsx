@@ -11,7 +11,8 @@ import { AppNavigator } from './src/navigation/AppNavigator';
 import { Storage } from './src/utils/storage';
 import { ToastProvider } from './src/context/ToastContext';
 import { NotificationsProvider } from './src/context/NotificationsContext';
-import { API_BASE_URL } from './src/constants/config';
+import { API_BASE_URL, SOCKET_URL } from './src/constants/config';
+import axios from 'axios';
 import api from './src/services/api';
 import { updateService } from './src/services/updateService';
 
@@ -85,25 +86,35 @@ function App() {
 
       // Network durumunu kontrol et
       const netInfo = await NetInfo.fetch();
-      if (!netInfo.isConnected) {
+      if (netInfo.isConnected === false) {
         console.log('❌ İnternet bağlantısı yok');
         return false;
       }
 
-      // Backend'e ping at (health check endpoint) - Render uyku modundan uyanırken gecikme olabilir
+      // Backend health endpointleri (Öncelik: /health, ardından /app/version-check)
+      const healthEndpoints = [
+        `${SOCKET_URL}/health`,
+        `${API_BASE_URL}/app/version-check`,
+      ];
+
       for (let attempt = 1; attempt <= retries; attempt++) {
-        try {
-          console.log(`📡 Backend bağlantı kontrolü (Deneme ${attempt}/${retries})...`);
-          const response = await api.get('/health', { timeout: 15000 });
-          if (response.status === 200) {
-            console.log('✅ Backend bağlantısı aktif');
-            return true;
+        for (const endpoint of healthEndpoints) {
+          try {
+            console.log(`📡 Backend bağlantı kontrolü (${endpoint}) [Deneme ${attempt}/${retries}]...`);
+            const response = await axios.get(endpoint, {
+              timeout: 25000,
+              headers: { Accept: 'application/json' },
+            });
+            if (response.status >= 200 && response.status < 400) {
+              console.log('✅ Backend bağlantısı aktif:', endpoint);
+              return true;
+            }
+          } catch (apiError: any) {
+            console.log(`⚠️ ${endpoint} denemesi başarısız:`, apiError.message);
           }
-        } catch (apiError: any) {
-          console.log(`⚠️ Deneme ${attempt} başarısız:`, apiError.message);
-          if (attempt < retries) {
-            await new Promise((res) => setTimeout(res, 2000));
-          }
+        }
+        if (attempt < retries) {
+          await new Promise((res) => setTimeout(res, 2000));
         }
       }
 
@@ -118,8 +129,8 @@ function App() {
 
   const handleConnectionLoss = () => {
     Alert.alert(
-      'Bağlantı Hatası',
-      'Sunucuya ulaşılamıyor. Sunucu uyku modundan uyanıyor olabilir veya internet bağlantınızda sorun olabilir.',
+      'Bağlantı Uyarısı',
+      'Sunucuya ulaşılamıyor. Sunucu uyku modundan uyanıyor olabilir (yaklaşık 30 sn sürebilir) veya internet bağlantınızda sorun olabilir.',
       [
         {
           text: 'Tekrar Dene',
@@ -132,18 +143,13 @@ function App() {
           },
         },
         {
-          text: 'Kapat',
-          style: 'destructive',
+          text: 'Devam Et',
           onPress: () => {
-            if (Platform.OS === 'android') {
-              BackHandler.exitApp();
-            } else {
-              console.log('iOS: Uygulama kapatılamaz, kullanıcı manuel olarak kapatmalı');
-            }
+            console.log('Kullanıcı devam etmeyi seçti');
           },
         },
       ],
-      { cancelable: false }
+      { cancelable: true }
     );
   };
 
