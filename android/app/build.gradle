@@ -80,6 +80,7 @@ android {
     namespace "com.civarimda.app"
     defaultConfig {
         applicationId "com.civarimda.app"
+        setProperty("archivesBaseName", "civarimda")
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 3
@@ -109,30 +110,6 @@ android {
             signingConfig signingConfigs.release
             minifyEnabled enableProguardInReleaseBuilds
             proguardFiles getDefaultProguardFile("proguard-android.txt"), "proguard-rules.pro"
-        }
-    }
-
-    applicationVariants.all { variant ->
-        variant.outputs.all { output ->
-            if (variant.buildType.name == 'release') {
-                output.outputFileName = "civarimda-release.apk"
-            }
-        }
-    }
-}
-
-// Terminalden 'gradlew bundleRelease' çalıştırıldığında AAB dosyasını otomatik civarimda-release.aab yapar
-tasks.matching { it.name == "bundleRelease" }.configureEach {
-    doLast {
-        def bundleDir = file("${project.buildDir}/outputs/bundle/release")
-        def defaultFile = file("${bundleDir}/app-release.aab")
-        def targetFile = file("${bundleDir}/civarimda-release.aab")
-        if (defaultFile.exists()) {
-            if (targetFile.exists()) {
-                targetFile.delete()
-            }
-            defaultFile.renameTo(targetFile)
-            println("📦 AAB dosyası otomatik olarak adlandırıldı: ${targetFile.name}")
         }
     }
 }
