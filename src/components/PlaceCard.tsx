@@ -6,6 +6,7 @@ import api from '../services/api';
 import { authService } from '../services/authService';
 import { placeService } from '../services/placeService';
 import { userService } from '../services/userService';
+import { locationService } from '../services/locationService';
 import { useToast } from '../context/ToastContext';
 import { CustomActionSheet, ActionSheetOption } from './CustomActionSheet';
 
@@ -17,8 +18,13 @@ export const PlaceCard = ({ item, hideOptions = false }: { item: any, hideOption
     const [likeCount, setLikeCount] = useState(item.likeCount || 0);
 
     const handleMapPress = () => {
-        const query = encodeURIComponent(`${item.name} ${item.city}`);
-        const url = `https://www.google.com/maps/search/?api=1&query=${query}`;
+        let url = '';
+        if (item.latitude && item.longitude) {
+            url = `https://www.google.com/maps/search/?api=1&query=${item.latitude},${item.longitude}`;
+        } else {
+            const query = encodeURIComponent(`${item.name} ${item.city}`);
+            url = `https://www.google.com/maps/search/?api=1&query=${query}`;
+        }
         Linking.openURL(url).catch(err => console.error('Harita açılamadı:', err));
     };
 
@@ -122,6 +128,14 @@ export const PlaceCard = ({ item, hideOptions = false }: { item: any, hideOption
                     <Text style={styles.categoryName}>
                         {(item.category || 'TURİZM').toUpperCase()}
                     </Text>
+                    {item.distance !== undefined && item.distance !== null ? (
+                        <View style={styles.distanceBadge}>
+                            <Icon name="navigate" size={11} color="#007AFF" />
+                            <Text style={styles.distanceBadgeText}>
+                                {locationService.formatDistance(item.distance)}
+                            </Text>
+                        </View>
+                    ) : null}
                 </View>
                 <TouchableOpacity
                     onPress={() => setIsActionSheetVisible(true)}
@@ -219,6 +233,23 @@ const styles = StyleSheet.create({
         marginLeft: 8,
         fontSize: 13,
         color: '#0095f6',
+    },
+    distanceBadge: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: '#EFF6FF',
+        paddingHorizontal: 7,
+        paddingVertical: 2,
+        borderRadius: 12,
+        marginLeft: 8,
+        borderWidth: 1,
+        borderColor: '#BFDBFE',
+    },
+    distanceBadgeText: {
+        fontSize: 11,
+        fontWeight: '700',
+        color: '#1D4ED8',
+        marginLeft: 3,
     },
     optionsButton: {
         padding: 4,

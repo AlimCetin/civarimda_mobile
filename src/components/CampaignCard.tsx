@@ -6,6 +6,7 @@ import api from '../services/api';
 import { authService } from '../services/authService';
 import { campaignService } from '../services/campaignService';
 import { userService } from '../services/userService';
+import { locationService } from '../services/locationService';
 import { useToast } from '../context/ToastContext';
 import { CustomActionSheet, ActionSheetOption } from './CustomActionSheet';
 
@@ -114,6 +115,14 @@ export const CampaignCard = ({ item, onClaim, hideOptions = false }: { item: any
                 <View style={styles.headerLeft}>
                     <Icon name="megaphone" size={16} color="#424242" />
                     <Text style={styles.businessName}>{item.businessName} • KAMPANYA</Text>
+                    {item.distance !== undefined && item.distance !== null ? (
+                        <View style={styles.distanceBadge}>
+                            <Icon name="navigate" size={11} color="#007AFF" />
+                            <Text style={styles.distanceBadgeText}>
+                                {locationService.formatDistance(item.distance)}
+                            </Text>
+                        </View>
+                    ) : null}
                 </View>
                 <TouchableOpacity
                     onPress={() => setIsActionSheetVisible(true)}
@@ -203,6 +212,23 @@ const styles = StyleSheet.create({
         fontWeight: '700',
         marginLeft: 8,
         fontSize: 13,
+    },
+    distanceBadge: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: '#EFF6FF',
+        paddingHorizontal: 7,
+        paddingVertical: 2,
+        borderRadius: 12,
+        marginLeft: 8,
+        borderWidth: 1,
+        borderColor: '#BFDBFE',
+    },
+    distanceBadgeText: {
+        fontSize: 11,
+        fontWeight: '700',
+        color: '#1D4ED8',
+        marginLeft: 3,
     },
     optionsButton: {
         padding: 4,

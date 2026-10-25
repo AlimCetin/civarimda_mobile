@@ -19,6 +19,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import NetInfo from '@react-native-community/netinfo';
 import { AppNavigator } from './src/navigation/AppNavigator';
 import { Storage } from './src/utils/storage';
+import { LanguageProvider } from './src/context/LanguageContext';
 import { ToastProvider, useToast } from './src/context/ToastContext';
 import { NotificationsProvider } from './src/context/NotificationsContext';
 import api from './src/services/api';
@@ -150,14 +151,16 @@ function App() {
   return (
     <SafeAreaProvider>
       <StatusBar barStyle={isDarkMode ? 'light-content' : 'dark-content'} />
-      <ToastProvider>
-        <NotificationsProvider>
-          <AppContent
-            isAuthenticated={isAuthenticated}
-            onRecheckAuth={checkAuth}
-          />
-        </NotificationsProvider>
-      </ToastProvider>
+      <LanguageProvider>
+        <ToastProvider>
+          <NotificationsProvider>
+            <AppContent
+              isAuthenticated={isAuthenticated}
+              onRecheckAuth={checkAuth}
+            />
+          </NotificationsProvider>
+        </ToastProvider>
+      </LanguageProvider>
     </SafeAreaProvider>
   );
 }

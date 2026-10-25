@@ -30,12 +30,15 @@ const ItemFormScreen = () => {
         startDate: item?.startDate ? new Date(item.startDate).toISOString().split('T')[0] : '',
         endDate: item?.endDate ? new Date(item.endDate).toISOString().split('T')[0] : '',
         hasCode: (item as any)?.hasCode ?? true,
+        // Coords
+        latitude: item?.latitude ?? null,
+        longitude: item?.longitude ?? null,
     });
 
     const [detectingLocation, setDetectingLocation] = useState(false);
 
     useEffect(() => {
-        if (!isEdit) {
+        if (!isEdit || !formData.latitude) {
             detectLocation();
         }
     }, []);
@@ -43,9 +46,14 @@ const ItemFormScreen = () => {
     const detectLocation = async () => {
         try {
             setDetectingLocation(true);
-            const city = await locationService.getCurrentCity();
-            if (city) {
-                setFormData(prev => ({ ...prev, city }));
+            const locationData = await locationService.getLocationData();
+            if (locationData) {
+                setFormData(prev => ({
+                    ...prev,
+                    city: locationData.city || prev.city,
+                    latitude: locationData.latitude || prev.latitude,
+                    longitude: locationData.longitude || prev.longitude,
+                }));
             }
         } catch (error) {
             console.error('Location detection error:', error);
@@ -136,6 +144,14 @@ const ItemFormScreen = () => {
                         </TouchableOpacity>
                     )}
                 </View>
+                {formData.latitude && formData.longitude ? (
+                    <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 5, marginBottom: 10 }}>
+                        <Icon name="navigate-circle" size={15} color="#10B981" />
+                        <Text style={{ fontSize: 12, color: '#059669', marginLeft: 4, fontWeight: '600' }}>
+                            GPS Konumu Doğrulandı (Civarımda km aramalarında öne çıkar)
+                        </Text>
+                    </View>
+                ) : null}
 
                 {type === 'campaign' && (
                     <>

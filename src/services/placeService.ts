@@ -1,8 +1,28 @@
 import api from './api';
 
+export interface PlaceFilterParams {
+    city?: string;
+    category?: string;
+    lat?: number;
+    lng?: number;
+    radius?: number | null;
+}
+
 export const placeService = {
-    async getPlaces(city?: string, category?: string) {
-        const response = await api.get('/places', { params: { city, category } });
+    async getPlaces(paramsOrCity?: PlaceFilterParams | string, category?: string) {
+        const params: Record<string, any> = {};
+        if (typeof paramsOrCity === 'string') {
+            params.city = paramsOrCity;
+            if (category) params.category = category;
+        } else if (paramsOrCity && typeof paramsOrCity === 'object') {
+            if (paramsOrCity.city) params.city = paramsOrCity.city;
+            if (paramsOrCity.category) params.category = paramsOrCity.category;
+            if (paramsOrCity.lat !== undefined && paramsOrCity.lat !== null) params.lat = paramsOrCity.lat;
+            if (paramsOrCity.lng !== undefined && paramsOrCity.lng !== null) params.lng = paramsOrCity.lng;
+            if (paramsOrCity.radius !== undefined && paramsOrCity.radius !== null) params.radius = paramsOrCity.radius;
+        }
+
+        const response = await api.get('/places', { params });
         return response.data;
     },
 

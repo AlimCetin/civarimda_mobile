@@ -38,7 +38,22 @@ import { TourismScreen } from '../screens/TourismScreen';
 import { ItemCommentsScreen } from '../screens/ItemCommentsScreen';
 import MyItemsScreen from '../screens/MyItemsScreen';
 import ItemFormScreen from '../screens/ItemFormScreen';
+import { FeedbackScreen } from '../screens/FeedbackScreen';
 import { navigationRef } from './navigationRef';
+
+const linking = {
+  prefixes: ['civarimda://', 'https://civarimda.com'],
+  config: {
+    screens: {
+      MainTabs: '',
+      Campaigns: 'campaigns',
+      Tourism: 'places',
+      Feedback: 'feedback',
+      PostDetail: 'posts/:id',
+      Profile: 'profile/:userId',
+    },
+  },
+};
 
 const Stack = createStackNavigator();
 
@@ -48,7 +63,7 @@ interface AppNavigatorProps {
 
 export const AppNavigator: React.FC<AppNavigatorProps> = ({ initialRouteName = 'MainTabs' }) => {
   return (
-    <NavigationContainer ref={navigationRef}>
+    <NavigationContainer ref={navigationRef} linking={linking}>
       <Stack.Navigator
         initialRouteName={initialRouteName}
         screenOptions={{
@@ -66,11 +81,14 @@ export const AppNavigator: React.FC<AppNavigatorProps> = ({ initialRouteName = '
           name="Login"
           component={LoginScreen}
           options={{
-            headerShown: true,
-            title: 'Giriş Yap',
-            headerLeft: () => null,
+            headerShown: false,
             gestureEnabled: false,
           }}
+        />
+        <Stack.Screen
+          name="Feedback"
+          component={FeedbackScreen}
+          options={{ title: 'Değerlendirme & Öneri' }}
         />
         <Stack.Screen
           name="MainTabs"
@@ -219,8 +237,7 @@ export const AppNavigator: React.FC<AppNavigatorProps> = ({ initialRouteName = '
           name="Register"
           component={RegisterScreen}
           options={{
-            headerShown: true,
-            title: 'Kayıt Ol',
+            headerShown: false,
             gestureEnabled: true,
           }}
         />

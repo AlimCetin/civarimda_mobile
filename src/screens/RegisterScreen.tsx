@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+﻿import React, { useState } from 'react';
 import {
   View,
   Text,
@@ -99,6 +99,12 @@ export const RegisterScreen: React.FC = () => {
         
         {/* Header & Logo */}
         <View style={styles.headerSection}>
+          <TouchableOpacity
+            style={styles.backButton}
+            onPress={() => navigation.goBack()}
+            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
+            <Icon name="arrow-back" size={24} color="#ffffff" />
+          </TouchableOpacity>
           <View style={styles.logoContainer}>
             <Image
               source={require('../../assets/logo.png')}
@@ -350,6 +356,18 @@ const styles = StyleSheet.create({
     color: '#0095f6',
     fontSize: 14,
     fontWeight: '700',
+  },
+  backButton: {
+    position: 'absolute',
+    top: Platform.OS === 'ios' ? 50 : 20,
+    left: 20,
+    zIndex: 10,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: 'rgba(255, 255, 255, 0.15)',
+    justifyContent: 'center',
+    alignItems: 'center',
   },
 });
 

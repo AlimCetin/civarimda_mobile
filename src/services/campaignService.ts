@@ -1,8 +1,25 @@
 import api from './api';
 
+export interface CampaignFilterParams {
+    city?: string;
+    lat?: number;
+    lng?: number;
+    radius?: number | null;
+}
+
 export const campaignService = {
-    async getCampaigns(city?: string) {
-        const response = await api.get('/campaigns', { params: { city } });
+    async getCampaigns(paramsOrCity?: CampaignFilterParams | string) {
+        const params: Record<string, any> = {};
+        if (typeof paramsOrCity === 'string') {
+            params.city = paramsOrCity;
+        } else if (paramsOrCity && typeof paramsOrCity === 'object') {
+            if (paramsOrCity.city) params.city = paramsOrCity.city;
+            if (paramsOrCity.lat !== undefined && paramsOrCity.lat !== null) params.lat = paramsOrCity.lat;
+            if (paramsOrCity.lng !== undefined && paramsOrCity.lng !== null) params.lng = paramsOrCity.lng;
+            if (paramsOrCity.radius !== undefined && paramsOrCity.radius !== null) params.radius = paramsOrCity.radius;
+        }
+
+        const response = await api.get('/campaigns', { params });
         return response.data;
     },
 

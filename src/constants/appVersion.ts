@@ -7,7 +7,9 @@
 // Not: React Native'de package.json'dan otomatik almak için 
 // ek paketler gerekir, bu yüzden manuel olarak tutuyoruz
 
-export const APP_VERSION = '1.0.2';
+export const APP_VERSION = '1.0.3';
+export const appVersion = APP_VERSION;
+export default APP_VERSION;
 
 // Versiyon formatı: MAJOR.MINOR.PATCH (örn: 1.0.0, 1.0.1, 1.1.0, 2.0.0)
 // - MAJOR: Büyük değişiklikler (API değişiklikleri)

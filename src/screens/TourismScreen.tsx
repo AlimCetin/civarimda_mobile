@@ -1,31 +1,79 @@
-import React, { useState, useEffect } from 'react';
-import { View, Text, FlatList, StyleSheet, ActivityIndicator, TouchableOpacity, Image, Share } from 'react-native';
+import React, { useState, useEffect, useCallback } from 'react';
+import {
+    View,
+    Text,
+    FlatList,
+    StyleSheet,
+    ActivityIndicator,
+    TouchableOpacity,
+    RefreshControl,
+} from 'react-native';
 import { placeService } from '../services/placeService';
 import { locationService } from '../services/locationService';
 import { PlaceCard } from '../components/PlaceCard';
+import { RadiusSelector } from '../components/RadiusSelector';
+import { SkeletonCard } from '../components/SkeletonCard';
+import { useLanguage } from '../context/LanguageContext';
 import Icon from 'react-native-vector-icons/Ionicons';
 
 export const TourismScreen = () => {
+    const { t } = useLanguage();
     const [loading, setLoading] = useState(true);
-    const [places, setPlaces] = useState([]);
+    const [refreshing, setRefreshing] = useState(false);
+    const [places, setPlaces] = useState<any[]>([]);
     const [city, setCity] = useState('');
+    const [coords, setCoords] = useState<{ latitude: number; longitude: number } | null>(null);
+    const [radius, setRadius] = useState<number | null>(() => locationService.getSelectedRadius());
 
-    useEffect(() => {
-        loadData();
-    }, []);
-
-    const loadData = async () => {
+    const loadData = useCallback(async (currentRadius: number | null = radius, isRefresh = false) => {
         try {
-            setLoading(true);
-            const detectedCity = await locationService.getCurrentCity();
+            if (isRefresh) {
+                setRefreshing(true);
+            } else {
+                setLoading(true);
+            }
+
+            // Anlık koordinatları ve şehir bilgisini paralel/sırayla al
+            const [currentCoords, detectedCity] = await Promise.all([
+                locationService.getCurrentCoords(),
+                locationService.getCurrentCity(),
+            ]);
+
+            setCoords(currentCoords);
             setCity(detectedCity);
-            const data = await placeService.getPlaces(detectedCity);
-            setPlaces(data);
+
+            const data = await placeService.getPlaces({
+                city: detectedCity,
+                lat: currentCoords?.latitude,
+                lng: currentCoords?.longitude,
+                radius: currentRadius,
+            });
+
+            setPlaces(data || []);
         } catch (error) {
-            console.error(error);
+            console.error('Tourism loadData error:', error);
         } finally {
             setLoading(false);
+            setRefreshing(false);
         }
+    }, [radius]);
+
+    useEffect(() => {
+        loadData(radius);
+    }, []);
+
+    const handleRadiusChange = (newRadius: number | null) => {
+        setRadius(newRadius);
+        loadData(newRadius);
+    };
+
+    const handleIncreaseRadius = () => {
+        const nextRadius = radius === null ? null : (radius < 10 ? 10 : (radius < 25 ? 25 : 50));
+        handleRadiusChange(nextRadius);
+    };
+
+    const handleShowAllCity = () => {
+        handleRadiusChange(null);
     };
 
     const renderItem = ({ item }: { item: any }) => (
@@ -34,19 +82,84 @@ export const TourismScreen = () => {
 
     return (
         <View style={styles.container}>
+            {/* Şehir ve Yenileme Üst Çubuğu */}
             <View style={styles.cityBar}>
-                <Icon name="location" size={16} color="#000" />
-                <Text style={styles.cityText}>{city || 'Konum Tespit Edilemedi'}</Text>
+                <View style={styles.cityLeft}>
+                    <Icon name="location-sharp" size={17} color="#007AFF" />
+                    <Text style={styles.cityText}>{city || 'Konum Tespit Edilemedi'}</Text>
+                    {coords ? (
+                        <View style={styles.gpsActiveDot} />
+                    ) : null}
+                </View>
+                <TouchableOpacity
+                    onPress={() => loadData(radius, true)}
+                    style={styles.refreshButton}
+                    hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                >
+                    <Icon name="refresh" size={19} color="#374151" />
+                </TouchableOpacity>
             </View>
+
+            {/* Yarıçap (Km) Seçim Barı */}
+            <RadiusSelector
+                selectedRadius={radius}
+                onRadiusChange={handleRadiusChange}
+            />
+
             {loading ? (
-                <ActivityIndicator style={{ flex: 1 }} size="large" color="#000" />
+                <View style={styles.skeletonContainer}>
+                    <SkeletonCard type="place" />
+                    <SkeletonCard type="place" />
+                    <SkeletonCard type="place" />
+                </View>
             ) : (
                 <FlatList
                     data={places}
                     renderItem={renderItem}
                     keyExtractor={(item) => item.id}
                     contentContainerStyle={styles.list}
-                    ListEmptyComponent={<Text style={styles.empty}>Bu şehirde henüz turistik yer eklenmemiş.</Text>}
+                    refreshControl={
+                        <RefreshControl
+                            refreshing={refreshing}
+                            onRefresh={() => loadData(radius, true)}
+                            colors={['#007AFF']}
+                        />
+                    }
+                    ListEmptyComponent={
+                        <View style={styles.emptyContainer}>
+                            <View style={styles.emptyIconCircle}>
+                                <Icon name="compass-outline" size={38} color="#9CA3AF" />
+                            </View>
+                            <Text style={styles.emptyTitle}>
+                                {radius
+                                    ? `${radius} km çapında yer bulunamadı`
+                                    : 'Bu şehirde henüz yer eklenmemiş'}
+                            </Text>
+                            <Text style={styles.emptySubtitle}>
+                                {radius
+                                    ? 'Arama yarıçapını genişleterek daha fazla popüler ve turistik noktaya ulaşabilirsiniz.'
+                                    : 'İlk turistik mekanı veya işletmeyi sen ekleyerek keşfe başla!'}
+                            </Text>
+
+                            {radius ? (
+                                <View style={styles.emptyActions}>
+                                    <TouchableOpacity
+                                        onPress={handleIncreaseRadius}
+                                        style={styles.emptyPrimaryButton}
+                                    >
+                                        <Icon name="expand-outline" size={16} color="#FFFFFF" />
+                                        <Text style={styles.emptyPrimaryButtonText}>Yarıçapı Genişlet</Text>
+                                    </TouchableOpacity>
+                                    <TouchableOpacity
+                                        onPress={handleShowAllCity}
+                                        style={styles.emptySecondaryButton}
+                                    >
+                                        <Text style={styles.emptySecondaryButtonText}>Tüm Şehri Göster</Text>
+                                    </TouchableOpacity>
+                                </View>
+                            ) : null}
+                        </View>
+                    }
                 />
             )}
         </View>
@@ -54,21 +167,117 @@ export const TourismScreen = () => {
 };
 
 const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: '#f8f8f8' },
-    cityBar: { flexDirection: 'row', alignItems: 'center', padding: 12, backgroundColor: '#fff', borderBottomWidth: 1, borderBottomColor: '#eee' },
-    cityText: { fontWeight: '600', marginLeft: 6 },
-    list: { padding: 12 },
-    card: { backgroundColor: '#fff', borderRadius: 16, marginBottom: 16, overflow: 'hidden', elevation: 2 },
-    image: { width: '100%', height: 200 },
-    content: { padding: 12 },
-    headerRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 },
-    category: { color: '#007AFF', fontSize: 10, fontWeight: '900' },
-    fee: { color: '#34c759', fontSize: 11, fontWeight: '700' },
-    name: { fontSize: 20, fontWeight: 'bold', marginBottom: 4 },
-    description: { color: '#666', marginBottom: 12 },
-    actions: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderTopWidth: 1, borderTopColor: '#f0f0f0', paddingTop: 10 },
-    hours: { flexDirection: 'row', alignItems: 'center' },
-    hoursText: { color: '#666', fontSize: 12, marginLeft: 4 },
-    shareButton: { padding: 4 },
-    empty: { textAlign: 'center', marginTop: 40, color: '#999' }
+    container: {
+        flex: 1,
+        backgroundColor: '#F3F4F6',
+    },
+    cityBar: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        paddingHorizontal: 14,
+        paddingVertical: 12,
+        backgroundColor: '#FFFFFF',
+        borderBottomWidth: 1,
+        borderBottomColor: '#F3F4F6',
+    },
+    cityLeft: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        flex: 1,
+    },
+    cityText: {
+        fontWeight: '700',
+        fontSize: 14,
+        marginLeft: 6,
+        color: '#111827',
+    },
+    gpsActiveDot: {
+        width: 7,
+        height: 7,
+        borderRadius: 4,
+        backgroundColor: '#10B981',
+        marginLeft: 8,
+    },
+    refreshButton: {
+        padding: 4,
+    },
+    skeletonContainer: {
+        flex: 1,
+        paddingTop: 8,
+    },
+    loadingContainer: {
+        flex: 1,
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    loadingText: {
+        marginTop: 12,
+        fontSize: 13,
+        color: '#6B7280',
+        fontWeight: '500',
+    },
+    list: {
+        paddingVertical: 8,
+    },
+    emptyContainer: {
+        alignItems: 'center',
+        justifyContent: 'center',
+        paddingHorizontal: 32,
+        paddingTop: 60,
+    },
+    emptyIconCircle: {
+        width: 72,
+        height: 72,
+        borderRadius: 36,
+        backgroundColor: '#E5E7EB',
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginBottom: 16,
+    },
+    emptyTitle: {
+        fontSize: 16,
+        fontWeight: '700',
+        color: '#1F2937',
+        textAlign: 'center',
+        marginBottom: 8,
+    },
+    emptySubtitle: {
+        fontSize: 13,
+        color: '#6B7280',
+        textAlign: 'center',
+        lineHeight: 18,
+        marginBottom: 20,
+    },
+    emptyActions: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 10,
+    },
+    emptyPrimaryButton: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: '#111827',
+        paddingHorizontal: 16,
+        paddingVertical: 10,
+        borderRadius: 20,
+    },
+    emptyPrimaryButtonText: {
+        color: '#FFFFFF',
+        fontSize: 13,
+        fontWeight: '600',
+        marginLeft: 6,
+    },
+    emptySecondaryButton: {
+        backgroundColor: '#E5E7EB',
+        paddingHorizontal: 16,
+        paddingVertical: 10,
+        borderRadius: 20,
+    },
+    emptySecondaryButtonText: {
+        color: '#374151',
+        fontSize: 13,
+        fontWeight: '600',
+    },
 });
+

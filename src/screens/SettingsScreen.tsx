@@ -15,10 +15,13 @@ import { authService } from '../services/authService';
 import { useToast } from '../context/ToastContext';
 import { userService } from '../services/userService';
 import { ConfirmationModal } from '../components/ConfirmationModal';
+import { useLanguage } from '../context/LanguageContext';
+import { APP_VERSION } from '../constants/appVersion';
 
 export const SettingsScreen: React.FC = () => {
   const navigation = useNavigation<any>();
   const { showToast } = useToast();
+  const { t, language, setLanguage } = useLanguage();
   const [notificationsEnabled, setNotificationsEnabled] = React.useState(true);
   const [privateAccount, setPrivateAccount] = React.useState(false);
   const [isAdmin, setIsAdmin] = React.useState(false);
@@ -155,14 +158,65 @@ export const SettingsScreen: React.FC = () => {
         )}
 
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Diğer</Text>
+          <Text style={styles.sectionTitle}>Uygulama & Geri Bildirim</Text>
+
+          {/* Dil Seçimi (Language) */}
+          <TouchableOpacity
+            style={styles.settingItem}
+            onPress={() => {
+              Alert.alert(
+                t('selectLanguage'),
+                '',
+                [
+                  {
+                    text: '🇹🇷 Türkçe',
+                    onPress: () => {
+                      setLanguage('tr');
+                      showToast('Uygulama dili Türkçe olarak ayarlandı', 'success');
+                    },
+                  },
+                  {
+                    text: '🇬🇧 English',
+                    onPress: () => {
+                      setLanguage('en');
+                      showToast('Language set to English', 'success');
+                    },
+                  },
+                  { text: t('cancel'), style: 'cancel' },
+                ],
+              );
+            }}
+          >
+            <View style={styles.settingLeft}>
+              <Icon name="globe-outline" size={24} color="#007AFF" />
+              <Text style={styles.settingText}>{t('language')}</Text>
+            </View>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <Text style={{ fontSize: 14, color: '#6B7280', fontWeight: '600' }}>
+                {language === 'tr' ? 'Türkçe' : 'English'}
+              </Text>
+              <Icon name="chevron-forward-outline" size={20} color="#757575" />
+            </View>
+          </TouchableOpacity>
+
+          {/* Uygulamayı Değerlendir ve Öneri Gönder */}
+          <TouchableOpacity
+            style={styles.settingItem}
+            onPress={() => navigation.navigate('Feedback')}
+          >
+            <View style={styles.settingLeft}>
+              <Icon name="star" size={24} color="#F59E0B" />
+              <Text style={styles.settingText}>{t('rateApp')}</Text>
+            </View>
+            <Icon name="chevron-forward-outline" size={22} color="#757575" />
+          </TouchableOpacity>
 
           <TouchableOpacity style={styles.settingItem} onPress={handleAbout}>
             <View style={styles.settingLeft}>
               <Icon name="information-circle" size={26} color="#424242" />
-              <Text style={styles.settingText}>Hakkında</Text>
+              <Text style={styles.settingText}>{t('version')}</Text>
             </View>
-            <Icon name="chevron-forward-outline" size={22} color="#757575" />
+            <Text style={{ fontSize: 14, color: '#6B7280', fontWeight: '600' }}>v{APP_VERSION}</Text>
           </TouchableOpacity>
         </View>
 
