@@ -1,5 +1,4 @@
-import React, { createContext, useContext, useState, useCallback, useRef } from 'react';
-import { View, StyleSheet } from 'react-native';
+import React, { createContext, useContext, useState, useCallback, useRef, useEffect } from 'react';
 import { Toast, ToastType } from '../components/Toast';
 
 interface ToastContextData {
@@ -14,6 +13,14 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     const [message, setMessage] = useState('');
     const [type, setType] = useState<ToastType>('info');
     const timerRef = useRef<NodeJS.Timeout | null>(null);
+
+    useEffect(() => {
+        return () => {
+            if (timerRef.current) {
+                clearTimeout(timerRef.current);
+            }
+        };
+    }, []);
 
     const hideToast = useCallback(() => {
         setVisible(false);

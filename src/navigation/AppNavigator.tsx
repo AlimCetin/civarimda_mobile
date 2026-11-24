@@ -39,6 +39,10 @@ import { ItemCommentsScreen } from '../screens/ItemCommentsScreen';
 import MyItemsScreen from '../screens/MyItemsScreen';
 import ItemFormScreen from '../screens/ItemFormScreen';
 import { FeedbackScreen } from '../screens/FeedbackScreen';
+import { NewsScreen } from '../screens/NewsScreen';
+import { BusinessSetupScreen } from '../screens/BusinessSetupScreen';
+import { BusinessAdsScreen } from '../screens/BusinessAdsScreen';
+import { AppointmentsScreen } from '../screens/AppointmentsScreen';
 import { navigationRef } from './navigationRef';
 
 const linking = {
@@ -109,6 +113,26 @@ export const AppNavigator: React.FC<AppNavigatorProps> = ({ initialRouteName = '
           name="Confessions"
           component={ConfessionsScreen}
           options={{ title: 'İtiraflar' }}
+        />
+        <Stack.Screen
+          name="News"
+          component={NewsScreen}
+          options={{ title: 'Bölgesel Haberler & Duyurular' }}
+        />
+        <Stack.Screen
+          name="BusinessSetup"
+          component={BusinessSetupScreen}
+          options={{ title: 'İşletme Profili Oluştur' }}
+        />
+        <Stack.Screen
+          name="BusinessAds"
+          component={BusinessAdsScreen}
+          options={{ title: 'İşletme Reklam Merkezi' }}
+        />
+        <Stack.Screen
+          name="Appointments"
+          component={AppointmentsScreen}
+          options={{ title: 'Kuaför & İşletme Randevuları' }}
         />
         <Stack.Screen
           name="Search"

@@ -10,8 +10,22 @@ interface ExtendedAxiosRequestConfig extends AxiosRequestConfig {
   _retry?: boolean;
 }
 
-// API base URL'ini console'da göster
-console.log('🌐 Axios API Base URL:', API_BASE_URL);
+// API base URL'ini yalnızca geliştirme modunda console'da göster
+if (__DEV__) {
+  console.log('🌐 Axios API Base URL:', API_BASE_URL);
+}
+
+const SENSITIVE_KEYS = new Set(['password', 'currentPassword', 'newPassword', 'accessToken', 'refreshToken', 'token']);
+
+function redactSensitiveData(data: unknown): unknown {
+  if (!data || typeof data !== 'object') return data;
+  if (Array.isArray(data)) return data.map(redactSensitiveData);
+  const sanitized: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(data as Record<string, unknown>)) {
+    sanitized[key] = SENSITIVE_KEYS.has(key) ? '[REDACTED]' : redactSensitiveData(value);
+  }
+  return sanitized;
+}
 
 const api = axios.create({
   baseURL: API_BASE_URL,
@@ -29,20 +43,22 @@ api.interceptors.request.use(
       config.headers.Authorization = `Bearer ${token}`;
     }
 
-    // Tam URL'i oluştur
-    const fullUrl = `${config.baseURL}${config.url}`;
-
-    // Request log
-    console.log('📤 REQUEST:', {
-      Method: config.method?.toUpperCase(),
-      URL: fullUrl,
-      Data: config.data || null,
-    });
+    // Request log (yalnızca __DEV__ ve hassas alanlar maskelenmiş)
+    if (__DEV__) {
+      const fullUrl = `${config.baseURL}${config.url}`;
+      console.log('📤 REQUEST:', {
+        Method: config.method?.toUpperCase(),
+        URL: fullUrl,
+        Data: redactSensitiveData(config.data) || null,
+      });
+    }
 
     return config;
   },
   (error) => {
-    console.error('❌ REQUEST ERROR:', error);
+    if (__DEV__) {
+      console.error('❌ REQUEST ERROR:', error);
+    }
     return Promise.reject(error);
   }
 );
@@ -68,15 +84,14 @@ const processQueue = (error: any, token: string | null = null) => {
 
 api.interceptors.response.use(
   (response) => {
-    const fullUrl = `${response.config.baseURL}${response.config.url}`;
-
-    // Response log
-    console.log('✅ RESPONSE:', {
-      Method: response.config.method?.toUpperCase(),
-      URL: fullUrl,
-      Status: response.status,
-      Data: response.data,
-    });
+    if (__DEV__) {
+      const fullUrl = `${response.config.baseURL}${response.config.url}`;
+      console.log('✅ RESPONSE:', {
+        Method: response.config.method?.toUpperCase(),
+        URL: fullUrl,
+        Status: response.status,
+      });
+    }
 
     return response;
   },
@@ -85,15 +100,17 @@ api.interceptors.response.use(
 
     if (error.response) {
       // Sunucudan hata yanıtı geldi
-      const fullUrl = `${error.config?.baseURL}${error.config?.url}`;
       const status = error.response.status;
 
-      console.error('❌ RESPONSE ERROR:', {
-        Method: error.config?.method?.toUpperCase(),
-        URL: fullUrl,
-        Status: status,
-        Error: error.response.data,
-      });
+      if (__DEV__) {
+        const fullUrl = `${error.config?.baseURL}${error.config?.url}`;
+        console.error('❌ RESPONSE ERROR:', {
+          Method: error.config?.method?.toUpperCase(),
+          URL: fullUrl,
+          Status: status,
+          Error: error.response.data,
+        });
+      }
 
       // 401 Unauthorized hatası - token geçersiz veya süresi dolmuş
       if (status === 401 && originalRequest && !originalRequest._retry) {
@@ -130,6 +147,9 @@ api.interceptors.response.use(
 
           if (refreshed) {
             const newToken = Storage.getString('token');
+            if (!newToken) {
+              throw new Error('Yenilenen token bulunamadı');
+            }
             processQueue(null, newToken);
             if (originalRequest.headers) {
               originalRequest.headers.Authorization = `Bearer ${newToken}`;

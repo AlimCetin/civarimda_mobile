@@ -18,11 +18,25 @@ export const PlaceCard = ({ item, hideOptions = false }: { item: any, hideOption
     const [likeCount, setLikeCount] = useState(item.likeCount || 0);
 
     const handleMapPress = () => {
+        const lat = Number(item.latitude);
+        const lng = Number(item.longitude);
+        const hasValidCoords =
+            item.latitude !== null &&
+            item.latitude !== undefined &&
+            item.longitude !== null &&
+            item.longitude !== undefined &&
+            Number.isFinite(lat) &&
+            Number.isFinite(lng) &&
+            lat >= -90 &&
+            lat <= 90 &&
+            lng >= -180 &&
+            lng <= 180;
+
         let url = '';
-        if (item.latitude && item.longitude) {
-            url = `https://www.google.com/maps/search/?api=1&query=${item.latitude},${item.longitude}`;
+        if (hasValidCoords) {
+            url = `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`;
         } else {
-            const query = encodeURIComponent(`${item.name} ${item.city}`);
+            const query = encodeURIComponent(`${item.name || ''} ${item.city || ''}`.trim());
             url = `https://www.google.com/maps/search/?api=1&query=${query}`;
         }
         Linking.openURL(url).catch(err => console.error('Harita açılamadı:', err));

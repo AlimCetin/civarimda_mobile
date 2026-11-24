@@ -1,11 +1,14 @@
 import { Platform, Alert, Linking } from 'react-native';
 import api from './api';
 import { APP_VERSION } from '../constants/appVersion';
+import { Storage } from '../utils/storage';
 
 export interface UpdateInfo {
   latestVersion: string;
   currentVersion: string;
   updateRequired: boolean;
+  title?: string;
+  releaseNotes?: string;
   updateMessage?: string;
   forceUpdate?: boolean;
   storeUrl?: {
@@ -44,19 +47,32 @@ class UpdateService {
 
       const data = response.data;
       
+      const rawAndroidUrl = typeof data.androidStoreUrl === 'string' ? data.androidStoreUrl : '';
+      const rawIosUrl = typeof data.iosStoreUrl === 'string' ? data.iosStoreUrl : '';
+      const isTrustedStoreUrl = (url: string) =>
+        /^https:\/\/(play\.google\.com|apps\.apple\.com|itunes\.apple\.com)\//i.test(url);
+
       const updateInfo: UpdateInfo = {
         currentVersion,
         latestVersion: data.latestVersion || currentVersion,
-        updateRequired: this.isUpdateRequired(currentVersion, data.latestVersion),
+        updateRequired: Boolean(data.updateRequired) || this.isUpdateRequired(currentVersion, data.latestVersion),
+        title: data.title || `Yeni Sürüm v${data.latestVersion || currentVersion}`,
+        releaseNotes: data.releaseNotes || '',
         updateMessage: data.message || 'Yeni bir güncelleme mevcut.',
         forceUpdate: data.forceUpdate || false,
         storeUrl: {
-          android: data.androidStoreUrl || 'https://play.google.com/store/apps/details?id=com.civarimda.app',
-          ios: data.iosStoreUrl || 'https://apps.apple.com/app/idYOUR_APP_ID',
+          android: isTrustedStoreUrl(rawAndroidUrl)
+            ? rawAndroidUrl
+            : 'https://play.google.com/store/apps/details?id=com.civarimda.app',
+          ios: isTrustedStoreUrl(rawIosUrl)
+            ? rawIosUrl
+            : 'https://apps.apple.com/app/idYOUR_APP_ID',
         },
       };
 
-      console.log('📱 Güncelleme kontrolü:', updateInfo);
+      if (__DEV__) {
+        console.log('📱 Güncelleme kontrolü:', updateInfo);
+      }
       
       return updateInfo;
     } catch (error: any) {
@@ -97,11 +113,26 @@ class UpdateService {
    */
   shouldCheckUpdate(): boolean {
     const now = Date.now();
-    // Son 24 saat içinde kontrol edildiyse tekrar kontrol etme
-    if (now - this.lastCheckTime < this.CHECK_INTERVAL) {
+    const persisted = Number(Storage.getString(this.STORAGE_KEY_LAST_CHECK) || '0');
+    const lastCheck = Math.max(this.lastCheckTime, Number.isFinite(persisted) ? persisted : 0);
+    if (now - lastCheck < this.CHECK_INTERVAL) {
       return false;
     }
     return true;
+  }
+
+  markChecked(): void {
+    const now = Date.now();
+    this.lastCheckTime = now;
+    Storage.setString(this.STORAGE_KEY_LAST_CHECK, String(now));
+  }
+
+  openStoreUrl(updateInfo: UpdateInfo): void {
+    const storeUrl = Platform.OS === 'ios' ? updateInfo.storeUrl?.ios : updateInfo.storeUrl?.android;
+    if (!storeUrl) return;
+    Linking.openURL(storeUrl).catch(() => {
+      Alert.alert('Hata', 'Mağaza açılamadı. Lütfen manuel olarak uygulama mağazasından güncelleyin.');
+    });
   }
 
   /**

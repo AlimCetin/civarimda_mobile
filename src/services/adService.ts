@@ -8,8 +8,52 @@ export const adService = {
     return data;
   },
 
-  getActiveAds: async () => {
-    const { data } = await api.get('/ads/active');
+  getActiveAds: async (city?: string) => {
+    const { data } = await api.get('/ads/active', { params: city ? { city } : undefined });
+    return data;
+  },
+
+  getPackages: async () => {
+    const { data } = await api.get('/ads/packages');
+    return data;
+  },
+
+  getMyBusinessAds: async () => {
+    const { data } = await api.get('/ads/my-ads');
+    return data;
+  },
+
+  createFreeBusinessAd: async (payload: {
+    title: string;
+    type: 'image' | 'video';
+    mediaUrl: string;
+    linkUrl: string;
+    description?: string;
+    scope?: 'national' | 'regional';
+    city?: string;
+  }) => {
+    const { data } = await api.post('/ads/business/free', payload);
+    return data;
+  },
+
+  purchasePackage: async (packageId: string, paymentReference?: string) => {
+    const { data } = await api.post(`/ads/packages/${packageId}/purchase`, {
+      paymentReference,
+    });
+    return data;
+  },
+
+  createPaidBusinessAd: async (payload: {
+    purchaseId: string;
+    title: string;
+    type: 'image' | 'video';
+    mediaUrl: string;
+    linkUrl: string;
+    description?: string;
+    scope?: 'national' | 'regional';
+    city?: string;
+  }) => {
+    const { data } = await api.post('/ads/business/paid', payload);
     return data;
   },
 

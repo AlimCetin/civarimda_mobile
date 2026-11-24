@@ -9,107 +9,72 @@ const refreshApi = axios.create({
   timeout: 10000,
 });
 
+// Eşzamanlı HTTP ve WebSocket token yenileme yarışını önlemek için tekil kilit
+let activeRefreshPromise: Promise<boolean> | null = null;
+
+function persistAuthSession(data: { accessToken?: string; refreshToken?: string; user?: unknown }) {
+  if (data.accessToken) {
+    Storage.setString('token', data.accessToken);
+  }
+  if (data.refreshToken) {
+    Storage.setString('refreshToken', data.refreshToken);
+  }
+  if (data.user) {
+    Storage.setObject('user', data.user);
+  }
+}
+
 export const authService = {
   login: async (email: string, password: string) => {
     const { data } = await api.post('/auth/login', { email, password });
-
-    console.log('🔑 Login response:', {
-      hasAccessToken: !!data.accessToken,
-      hasRefreshToken: !!data.refreshToken,
-      accessToken: data.accessToken?.substring(0, 20) + '...',
-      refreshToken: data.refreshToken?.substring(0, 20) + '...',
-    });
-
-    if (data.accessToken) {
-      Storage.setString('token', data.accessToken);
-      const saved = Storage.getString('token');
-      console.log('✅ Access token kaydedildi:', saved ? 'EVET' : 'HAYIR', saved?.substring(0, 20) + '...');
-    }
-
-    if (data.refreshToken) {
-      Storage.setString('refreshToken', data.refreshToken);
-      const saved = Storage.getString('refreshToken');
-      console.log('✅ Refresh token kaydedildi:', saved ? 'EVET' : 'HAYIR', saved?.substring(0, 20) + '...');
-    }
-
-    if (data.user) {
-      Storage.setObject('user', data.user);
-    }
-
-    // Tüm storage keys'i kontrol et
-    const allKeys = Storage.getAllKeys();
-    console.log('📦 Storage keys:', allKeys);
-
+    persistAuthSession(data);
     return data;
   },
 
   register: async (email: string, password: string, fullName: string) => {
     const { data } = await api.post('/auth/register', { email, password, fullName });
-
-    console.log('🔑 Register response:', {
-      hasAccessToken: !!data.accessToken,
-      hasRefreshToken: !!data.refreshToken,
-      accessToken: data.accessToken?.substring(0, 20) + '...',
-      refreshToken: data.refreshToken?.substring(0, 20) + '...',
-    });
-
-    if (data.accessToken) {
-      Storage.setString('token', data.accessToken);
-      const saved = Storage.getString('token');
-      console.log('✅ Access token kaydedildi:', saved ? 'EVET' : 'HAYIR', saved?.substring(0, 20) + '...');
-    }
-
-    if (data.refreshToken) {
-      Storage.setString('refreshToken', data.refreshToken);
-      const saved = Storage.getString('refreshToken');
-      console.log('✅ Refresh token kaydedildi:', saved ? 'EVET' : 'HAYIR', saved?.substring(0, 20) + '...');
-    }
-
-    if (data.user) {
-      Storage.setObject('user', data.user);
-    }
-
-    // Tüm storage keys'i kontrol et
-    const allKeys = Storage.getAllKeys();
-    console.log('📦 Storage keys:', allKeys);
-
+    persistAuthSession(data);
     return data;
   },
 
   refreshToken: async (): Promise<boolean> => {
-    try {
-      const allKeys = Storage.getAllKeys();
-      console.log('🔄 Refresh token kontrolü - Tüm keys:', allKeys);
-
-      const refreshToken = Storage.getString('refreshToken');
-      const accessToken = Storage.getString('token');
-
-      console.log('🔄 Token durumu:', {
-        hasRefreshToken: !!refreshToken,
-        hasAccessToken: !!accessToken,
-        refreshTokenLength: refreshToken?.length || 0,
-        accessTokenLength: accessToken?.length || 0,
-      });
-
-      if (!refreshToken) {
-        console.log('❌ Refresh token bulunamadı');
-        return false;
-      }
-
-      const { data } = await refreshApi.post('/auth/refresh', { refreshToken });
-
-      if (data.accessToken && data.refreshToken) {
-        Storage.setString('token', data.accessToken);
-        Storage.setString('refreshToken', data.refreshToken);
-        console.log('✅ Token başarıyla yenilendi');
-        return true;
-      }
-
-      return false;
-    } catch (error: any) {
-      console.error('❌ Refresh token failed:', error.response?.data || error.message);
-      return false;
+    if (activeRefreshPromise) {
+      return activeRefreshPromise;
     }
+
+    activeRefreshPromise = (async () => {
+      try {
+        const refreshToken = Storage.getString('refreshToken');
+        if (!refreshToken) {
+          if (__DEV__) {
+            console.log('❌ Refresh token bulunamadı');
+          }
+          return false;
+        }
+
+        const { data } = await refreshApi.post('/auth/refresh', { refreshToken });
+
+        if (data.accessToken && data.refreshToken) {
+          Storage.setString('token', data.accessToken);
+          Storage.setString('refreshToken', data.refreshToken);
+          if (__DEV__) {
+            console.log('✅ Token başarıyla yenilendi');
+          }
+          return true;
+        }
+
+        return false;
+      } catch (error: unknown) {
+        if (__DEV__) {
+          console.error('❌ Refresh token failed:', error instanceof Error ? error.message : String(error));
+        }
+        return false;
+      } finally {
+        activeRefreshPromise = null;
+      }
+    })();
+
+    return activeRefreshPromise;
   },
 
   logout: () => {

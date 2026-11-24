@@ -10,7 +10,7 @@ import {
 import Video from 'react-native-video';
 import Icon from 'react-native-vector-icons/Ionicons';
 import { Post } from '../types';
-import { SOCKET_URL } from '../constants/config';
+import { getFullMediaUrl } from '../utils/media';
 import { useNavigation } from '@react-navigation/native';
 import { Alert } from 'react-native';
 import { CustomActionSheet, ActionSheetOption } from './CustomActionSheet';
@@ -51,18 +51,7 @@ export const PostCard: React.FC<Props> = ({
     }
   }, [isVisible, isFocused]);
 
-  const getVideoUrl = (url: string) => {
-    if (!url) return '';
-    if (url.startsWith('http') || url.startsWith('file:') || url.startsWith('content:') || url.startsWith('data:')) {
-      return url;
-    }
-    if (url.startsWith('/')) {
-      return `${SOCKET_URL}${url}`;
-    }
-    return url;
-  };
-
-  const videoUrl = getVideoUrl(typeof post.video === 'string' ? post.video : '');
+  const videoUrl = getFullMediaUrl(typeof post.video === 'string' ? post.video : '');
 
   const handleBlockUser = async () => {
     Alert.alert(

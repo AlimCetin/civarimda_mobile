@@ -23,7 +23,9 @@ import { LanguageProvider } from './src/context/LanguageContext';
 import { ToastProvider, useToast } from './src/context/ToastContext';
 import { NotificationsProvider } from './src/context/NotificationsContext';
 import api from './src/services/api';
-import { updateService } from './src/services/updateService';
+import { updateService, UpdateInfo } from './src/services/updateService';
+import { ErrorBoundary } from './src/components/ErrorBoundary';
+import { UpdateModal } from './src/components/UpdateModal';
 
 /**
  * AppContent: ToastProvider içinde yer alarak useToast ile kullanıcı dostu
@@ -39,6 +41,8 @@ function AppContent({
   const { showToast } = useToast();
   const wasOffline = useRef(false);
   const appState = useRef(AppState.currentState);
+  const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(null);
+  const [updateModalVisible, setUpdateModalVisible] = useState(false);
 
   useEffect(() => {
     // 1. Arka planda sunucu uyandırma ve güncelleme kontrolü (Sessiz mod, kullanıcıyı asla engellemez)
@@ -62,8 +66,12 @@ function AppContent({
 
         if (isHealthy) {
           console.log('✅ [Civarımda] Sunucu aktif ve yanıt veriyor');
-          setTimeout(() => {
-            updateService.checkAndShowUpdate();
+          setTimeout(async () => {
+            const info = await updateService.checkForUpdate();
+            if (info?.updateRequired && (info.forceUpdate || updateService.shouldCheckUpdate())) {
+              setUpdateInfo(info);
+              setUpdateModalVisible(true);
+            }
           }, 1500);
         }
       } catch (err: any) {
@@ -102,7 +110,22 @@ function AppContent({
     };
   }, [onRecheckAuth, showToast]);
 
-  return <AppNavigator initialRouteName={isAuthenticated ? 'MainTabs' : 'Login'} />;
+  return (
+    <>
+      <AppNavigator initialRouteName={isAuthenticated ? 'MainTabs' : 'Login'} />
+      <UpdateModal
+        visible={updateModalVisible}
+        updateInfo={updateInfo}
+        onUpdate={() => {
+          if (updateInfo) updateService.openStoreUrl(updateInfo);
+        }}
+        onLater={() => {
+          updateService.markChecked();
+          setUpdateModalVisible(false);
+        }}
+      />
+    </>
+  );
 }
 
 function App() {
@@ -149,19 +172,21 @@ function App() {
   }
 
   return (
-    <SafeAreaProvider>
-      <StatusBar barStyle={isDarkMode ? 'light-content' : 'dark-content'} />
-      <LanguageProvider>
-        <ToastProvider>
-          <NotificationsProvider>
-            <AppContent
-              isAuthenticated={isAuthenticated}
-              onRecheckAuth={checkAuth}
-            />
-          </NotificationsProvider>
-        </ToastProvider>
-      </LanguageProvider>
-    </SafeAreaProvider>
+    <ErrorBoundary>
+      <SafeAreaProvider>
+        <StatusBar barStyle={isDarkMode ? 'light-content' : 'dark-content'} />
+        <LanguageProvider>
+          <ToastProvider>
+            <NotificationsProvider>
+              <AppContent
+                isAuthenticated={isAuthenticated}
+                onRecheckAuth={checkAuth}
+              />
+            </NotificationsProvider>
+          </ToastProvider>
+        </LanguageProvider>
+      </SafeAreaProvider>
+    </ErrorBoundary>
   );
 }
 

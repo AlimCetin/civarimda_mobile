@@ -12,25 +12,22 @@ import Video from 'react-native-video';
 import Icon from 'react-native-vector-icons/Ionicons';
 import { Post } from '../types';
 import { adService } from '../services/adService';
-import { SOCKET_URL } from '../constants/config';
+import { getFullMediaUrl } from '../utils/media';
 
 interface AdCardProps {
   ad: Post;
 }
 
-export const AdCard: React.FC<AdCardProps> = ({ ad }) => {
-  const getFullMediaUrl = (url: string | undefined): string => {
-    if (!url) return '';
-    if (url.startsWith('http') || url.startsWith('file:') || url.startsWith('content:') || url.startsWith('data:')) {
-      return url;
-    }
-    return `${SOCKET_URL}${url.startsWith('/') ? '' : '/'}${url}`;
-  };
+export const AdCard: React.FC<AdCardProps> = React.memo(({ ad }) => {
 
   const handleAdClick = async () => {
     try {
       await adService.recordClick(ad.id);
       if (ad.linkUrl) {
+        if (!/^https?:\/\//i.test(ad.linkUrl)) {
+          Alert.alert('Hata', 'Geçersiz bağlantı protokolü');
+          return;
+        }
         const supported = await Linking.canOpenURL(ad.linkUrl);
         if (supported) {
           await Linking.openURL(ad.linkUrl);
@@ -95,7 +92,7 @@ export const AdCard: React.FC<AdCardProps> = ({ ad }) => {
       </TouchableOpacity>
     </View>
   );
-};
+});
 
 const styles = StyleSheet.create({
   container: {

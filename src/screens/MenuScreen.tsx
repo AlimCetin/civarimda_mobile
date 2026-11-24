@@ -29,6 +29,27 @@ export const MenuScreen = () => {
             screen: 'Confessions',
         },
         {
+            id: 'news',
+            title: 'Haber & Duyuru',
+            icon: 'newspaper-outline',
+            color: '#0284C7',
+            screen: 'News',
+        },
+        {
+            id: 'business-ads',
+            title: 'İşletme Reklam',
+            icon: 'megaphone-outline',
+            color: '#10B981',
+            screen: 'BusinessAds',
+        },
+        {
+            id: 'appointments',
+            title: 'Randevular',
+            icon: 'calendar-outline',
+            color: '#F59E0B',
+            screen: 'Appointments',
+        },
+        {
             id: 'my-items',
             title: 'Paylaşımlarım',
             icon: 'folder-open-outline',

@@ -68,38 +68,42 @@ export const HomeScreen: React.FC = () => {
     try {
       if (socket) {
         try {
-          console.log('📡 Rabbit/Socket: Okunmamış sayıları istemek için event gönderiliyor...');
-          const counts = await new Promise<{ notificationCount: number, messageCount: number }>((resolve, reject) => {
+          if (__DEV__) {
+            console.log('📡 Rabbit/Socket: Okunmamış sayıları istemek için event gönderiliyor...');
+          }
+          const counts = await new Promise<{ notificationCount: number; messageCount: number }>((resolve, reject) => {
+            const onCounts = (data: { notificationCount: number; messageCount: number }) => {
+              clearTimeout(timeout);
+              resolve(data);
+            };
+
             const timeout = setTimeout(() => {
-              console.log('⏱️ Rabbit/Socket: Zaman aşımı (2s) - API fallbacke geçiliyor');
+              socket.off('unreadCounts', onCounts);
               reject(new Error('Socket timeout'));
             }, 2000);
 
-            socket.once('unreadCounts', (data: any) => {
-              console.log('📥 Rabbit/Socket: Veri alındı!', data);
-              clearTimeout(timeout);
-              resolve(data);
-            });
-
+            socket.once('unreadCounts', onCounts);
             socket.emit('requestUnreadCounts');
           });
 
           setUnreadNotifications(counts.notificationCount);
           setUnreadMessages(counts.messageCount);
-          console.log('✅ Rabbit/Socket ile sayılar başarıyla güncellendi.');
           return;
-        } catch (socketError) {
-          console.log('⚠️ Rabbit/Socket hatası veya zaman aşımı, API kullanılıyor.');
+        } catch {
+          if (__DEV__) {
+            console.log('⚠️ Rabbit/Socket hatası veya zaman aşımı, API kullanılıyor.');
+          }
         }
       }
 
-      console.log('🌐 Loading unread counts via API fallback...');
       const notificationCount = await notificationService.getUnreadCount();
       setUnreadNotifications(notificationCount);
       const messageCount = await messageService.getUnreadCount();
       setUnreadMessages(messageCount);
     } catch (error) {
-      console.error('Okunmamış sayılar yüklenemedi:', error);
+      if (__DEV__) {
+        console.error('Okunmamış sayılar yüklenemedi:', error);
+      }
     }
   };
 
@@ -107,16 +111,8 @@ export const HomeScreen: React.FC = () => {
     useCallback(() => {
       loadFeed();
       loadUnreadCounts();
-    }, [socket]) // socket eklendi
+    }, [socket])
   );
-
-  // Socket bağlandığında sayıları hemen güncelle
-  useEffect(() => {
-    if (socket) {
-      console.log('📡 Socket bağlandı, okunmamış sayıları güncelleniyor...');
-      loadUnreadCounts();
-    }
-  }, [socket]);
 
   const viewabilityConfig = useRef({
     itemVisiblePercentThreshold: 50,
@@ -235,6 +231,10 @@ export const HomeScreen: React.FC = () => {
             />
           );
         }}
+        initialNumToRender={5}
+        maxToRenderPerBatch={5}
+        windowSize={7}
+        removeClippedSubviews={true}
         refreshControl={<RefreshControl refreshing={loading} onRefresh={loadFeed} />}
         onViewableItemsChanged={onViewableItemsChanged}
         viewabilityConfig={viewabilityConfig}

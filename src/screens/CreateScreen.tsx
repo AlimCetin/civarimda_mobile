@@ -61,11 +61,16 @@ export const CreateScreen: React.FC = () => {
     setModalVisible(true);
   };
 
+const MAX_VIDEO_SIZE_BYTES = 20 * 1024 * 1024; // 20 MB
+const MAX_VIDEO_DURATION_MS = 30 * 1000; // 30 saniye
+
   const pickImageFromCamera = () => {
     setVideo(null);
     ImagePicker.openCamera({
-      width: 1000,
-      height: 1000,
+      width: 1080,
+      height: 1080,
+      compressImageMaxWidth: 1080,
+      compressImageMaxHeight: 1080,
       cropping: true,
       compressImageQuality: 0.8,
       includeBase64: true,
@@ -95,8 +100,10 @@ export const CreateScreen: React.FC = () => {
   const pickImageFromGallery = () => {
     setVideo(null);
     ImagePicker.openPicker({
-      width: 1000,
-      height: 1000,
+      width: 1080,
+      height: 1080,
+      compressImageMaxWidth: 1080,
+      compressImageMaxHeight: 1080,
       cropping: true,
       compressImageQuality: 0.8,
       includeBase64: true,
@@ -127,16 +134,28 @@ export const CreateScreen: React.FC = () => {
     showImagePickerOptions();
   };
 
+  const validateSelectedVideo = (picked: { path?: string; size?: number; duration?: number | null }) => {
+    if (!picked.path) return;
+    if (picked.size && picked.size > MAX_VIDEO_SIZE_BYTES) {
+      showToast('Video boyutu en fazla 20 MB olabilir.', 'warning');
+      return;
+    }
+    if (picked.duration && picked.duration > MAX_VIDEO_DURATION_MS) {
+      showToast('Video süresi en fazla 30 saniye olabilir.', 'warning');
+      return;
+    }
+    setVideo(picked.path);
+  };
+
   const pickVideoFromCamera = () => {
     setImage(null);
     ImagePicker.openCamera({
       mediaType: 'video',
-      videoQuality: 'high',
+      videoQuality: 'medium',
+      compressVideoPreset: 'MediumQuality',
     })
-      .then((video) => {
-        if (video.path) {
-          setVideo(video.path);
-        }
+      .then((picked) => {
+        validateSelectedVideo(picked as { path?: string; size?: number; duration?: number | null });
       })
       .catch((error) => {
         if (error.message !== 'User cancelled image selection' && error.message !== 'User cancelled') {
@@ -150,11 +169,10 @@ export const CreateScreen: React.FC = () => {
     setImage(null);
     ImagePicker.openPicker({
       mediaType: 'video',
+      compressVideoPreset: 'MediumQuality',
     })
-      .then((video) => {
-        if (video.path) {
-          setVideo(video.path);
-        }
+      .then((picked) => {
+        validateSelectedVideo(picked as { path?: string; size?: number; duration?: number | null });
       })
       .catch((error) => {
         if (error.message !== 'User cancelled image selection') {
