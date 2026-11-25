@@ -24,6 +24,7 @@ import { ToastProvider, useToast } from './src/context/ToastContext';
 import { NotificationsProvider } from './src/context/NotificationsContext';
 import api from './src/services/api';
 import { updateService, UpdateInfo } from './src/services/updateService';
+import { fetchAndApplyRemoteConfig } from './src/services/remoteConfigService';
 import { ErrorBoundary } from './src/components/ErrorBoundary';
 import { UpdateModal } from './src/components/UpdateModal';
 
@@ -144,13 +145,23 @@ function App() {
   };
 
   useEffect(() => {
+    let isMounted = true;
     checkAuth();
-    // Kurumsal ve akıcı bir açılış için 600ms splash gösterimi
-    const timer = setTimeout(() => {
-      setIsLoading(false);
-    }, 600);
 
-    return () => clearTimeout(timer);
+    // Splash sırasında (en fazla 2 sn) uzak API yapılandırmasını kontrol et, en az 600ms splash göster
+    const minSplashDelay = new Promise<void>((resolve) => {
+      setTimeout(resolve, 600);
+    });
+
+    Promise.all([fetchAndApplyRemoteConfig(2000), minSplashDelay]).finally(() => {
+      if (isMounted) {
+        setIsLoading(false);
+      }
+    });
+
+    return () => {
+      isMounted = false;
+    };
   }, []);
 
   if (isLoading) {

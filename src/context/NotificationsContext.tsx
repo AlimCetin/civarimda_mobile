@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import io from 'socket.io-client';
-import { SOCKET_URL } from '../constants/config';
+import { getSocketUrl } from '../constants/config';
 import { Storage } from '../utils/storage';
 import { useToast } from './ToastContext';
 import { DeviceEventEmitter } from 'react-native';
@@ -33,7 +33,7 @@ export const NotificationsProvider: React.FC<{ children: React.ReactNode }> = ({
             }
 
             console.log('🔄 WebSocket: Bağlantı kuruluyor...');
-            newSocket = io(SOCKET_URL, {
+            newSocket = io(getSocketUrl(), {
                 auth: { token },
                 transports: ['websocket'], // Faster and avoids some CORS issues
                 reconnection: true,

@@ -1,12 +1,17 @@
 import axios from 'axios';
 import { Storage } from '../utils/storage';
-import { API_BASE_URL } from '../constants/config';
+import { API_BASE_URL, getApiBaseUrl } from '../constants/config';
 import api from './api';
 
 const refreshApi = axios.create({
   baseURL: API_BASE_URL,
   headers: { 'Content-Type': 'application/json' },
   timeout: 10000,
+});
+
+refreshApi.interceptors.request.use((config) => {
+  config.baseURL = getApiBaseUrl();
+  return config;
 });
 
 // Eşzamanlı HTTP ve WebSocket token yenileme yarışını önlemek için tekil kilit

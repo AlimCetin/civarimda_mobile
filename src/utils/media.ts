@@ -1,4 +1,4 @@
-import { SOCKET_URL } from '../constants/config';
+import { getSocketUrl } from '../constants/config';
 
 /**
  * Göreli medya yollarını sunucu kök adresiyle birleştirerek tam URL döndürür.
@@ -14,6 +14,6 @@ export function getFullMediaUrl(url?: string | null): string {
   ) {
     return url;
   }
-  return `${SOCKET_URL}${url.startsWith('/') ? '' : '/'}${url}`;
+  return `${getSocketUrl()}${url.startsWith('/') ? '' : '/'}${url}`;
 }
 

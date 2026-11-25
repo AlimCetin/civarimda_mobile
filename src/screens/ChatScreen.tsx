@@ -19,7 +19,7 @@ import Icon from 'react-native-vector-icons/Ionicons';
 import { messageService } from '../services/messageService';
 import { Message } from '../types';
 import { authService } from '../services/authService';
-import { SOCKET_URL } from '../constants/config';
+import { getSocketUrl } from '../constants/config';
 import { Storage as AppStorage } from '../utils/storage';
 import { DeviceEventEmitter } from 'react-native';
 import io from 'socket.io-client';
@@ -93,7 +93,7 @@ export const ChatScreen: React.FC = () => {
 
   const initSocket = () => {
     const token = AppStorage.getString('token');
-    socketRef.current = io(SOCKET_URL, {
+    socketRef.current = io(getSocketUrl(), {
       auth: { token },
       transports: ['websocket'],
     });

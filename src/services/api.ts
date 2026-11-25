@@ -1,6 +1,6 @@
 import axios, { AxiosRequestConfig } from 'axios';
 import { Storage } from '../utils/storage';
-import { API_BASE_URL } from '../constants/config';
+import { API_BASE_URL, getApiBaseUrl } from '../constants/config';
 import { reset } from '../navigation/navigationRef';
 import { authService } from './authService';
 import { DeviceEventEmitter } from 'react-native';
@@ -35,9 +35,10 @@ const api = axios.create({
   timeout: 30000, // 30 saniye timeout (Render cold start için)
 });
 
-// Request interceptor - token ekleme
+// Request interceptor - dinamik baseURL ve token ekleme
 api.interceptors.request.use(
   (config) => {
+    config.baseURL = getApiBaseUrl();
     const token = Storage.getString('token');
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
