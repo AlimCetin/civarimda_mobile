@@ -1,0 +1,136 @@
+version: 2.1
+
+parameters:
+  build_type:
+    type: enum
+    default: "apk-fast"
+    enum: ["apk-fast", "apk-and-aab", "aab-playstore"]
+
+jobs:
+  build-android:
+    docker:
+      - image: cimg/android:2026.11-node
+    resource_class: large # 4 vCPU, 15 GB RAM (CircleCI Free 30.000 kredi ile ~1.500 dk/ay ücretsiz)
+    environment:
+      CCACHE_DIR: /home/circleci/.ccache
+      NDK_CCACHE: ccache
+      CMAKE_C_COMPILER_LAUNCHER: ccache
+      CMAKE_CXX_COMPILER_LAUNCHER: ccache
+    steps:
+      - checkout
+
+      - restore_cache:
+          keys:
+            - npm-v1-{{ checksum "package-lock.json" }}
+            - npm-v1-
+
+      - run:
+          name: Install npm dependencies
+          command: |
+            if npm ci --legacy-peer-deps --prefer-offline; then
+              echo "npm ci succeeded."
+            else
+              npm install --legacy-peer-deps --no-audit --no-fund
+            fi
+
+      - save_cache:
+          key: npm-v1-{{ checksum "package-lock.json" }}
+          paths:
+            - ~/.npm
+
+      - restore_cache:
+          keys:
+            - gradle-v1-{{ checksum "android/build.gradle" }}-{{ checksum "android/app/build.gradle" }}-{{ checksum "android/gradle/wrapper/gradle-wrapper.properties" }}
+            - gradle-v1-
+
+      - restore_cache:
+          keys:
+            - ccache-v1-<< pipeline.parameters.build_type >>-{{ checksum "package.json" }}-{{ checksum "android/build.gradle" }}
+            - ccache-v1-<< pipeline.parameters.build_type >>-
+            - ccache-v1-
+
+      - run:
+          name: Ensure ccache, Android SDK 36 & NDK 27.1.12297006
+          command: |
+            sudo apt-get update -qq && sudo apt-get install -y -qq ccache
+            mkdir -p ~/.ccache
+            ccache --set-config=max_size=1G
+            ccache --set-config=compression=true
+            ccache --zero-stats
+
+            yes | sdkmanager --licenses > /dev/null 2>&1 || true
+            PACKAGES=()
+            if [ ! -d "$ANDROID_HOME/platforms/android-36" ]; then PACKAGES+=("platforms;android-36"); fi
+            if [ ! -d "$ANDROID_HOME/build-tools/36.0.0" ]; then PACKAGES+=("build-tools;36.0.0"); fi
+            if [ ! -d "$ANDROID_HOME/ndk/27.1.12297006" ]; then PACKAGES+=("ndk;27.1.12297006"); fi
+            if [ ${#PACKAGES[@]} -gt 0 ]; then
+              sdkmanager "${PACKAGES[@]}"
+            fi
+
+      - run:
+          name: Build Android APK / AAB
+          no_output_timeout: 25m
+          command: |
+            if [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ -n "$ANDROID_KEYSTORE_PASSWORD" ] && [ -n "$ANDROID_KEY_ALIAS" ]; then
+              echo "$ANDROID_KEYSTORE_BASE64" | tr -d '\n\r ' | base64 -d > android/app/release.keystore
+              export MYAPP_RELEASE_STORE_FILE="release.keystore"
+              export MYAPP_RELEASE_STORE_PASSWORD="$ANDROID_KEYSTORE_PASSWORD"
+              export MYAPP_RELEASE_KEY_ALIAS="$ANDROID_KEY_ALIAS"
+              export MYAPP_RELEASE_KEY_PASSWORD="${ANDROID_KEY_PASSWORD:-$ANDROID_KEYSTORE_PASSWORD}"
+            fi
+
+            cd android
+            chmod +x gradlew
+
+            GRADLE_ARGS=(
+              --no-daemon
+              --parallel
+              --build-cache
+              "-Dorg.gradle.jvmargs=-Xmx6144m -XX:MaxMetaspaceSize=1024m -Dfile.encoding=UTF-8"
+            )
+
+            case "<< pipeline.parameters.build_type >>" in
+              apk-fast)
+                ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a "${GRADLE_ARGS[@]}"
+                ;;
+              aab-playstore)
+                ./gradlew bundleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a "${GRADLE_ARGS[@]}"
+                ;;
+              apk-and-aab)
+                ./gradlew assembleRelease bundleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a "${GRADLE_ARGS[@]}"
+                ;;
+            esac
+
+            cd ..
+            ccache --show-stats || true
+
+            mkdir -p dist
+            APK_FILE=$(find android/app/build/outputs/apk/release -maxdepth 2 -name "*.apk" 2>/dev/null | head -n 1 || true)
+            AAB_FILE=$(find android/app/build/outputs/bundle/release -maxdepth 2 -name "*.aab" 2>/dev/null | head -n 1 || true)
+            if [ -n "$APK_FILE" ]; then cp "$APK_FILE" dist/civarimda-release.apk; fi
+            if [ -n "$AAB_FILE" ]; then cp "$AAB_FILE" dist/civarimda-release.aab; fi
+
+      - run:
+          name: Cleanup decoded keystore
+          when: always
+          command: rm -f android/app/release.keystore
+
+      - save_cache:
+          key: gradle-v1-{{ checksum "android/build.gradle" }}-{{ checksum "android/app/build.gradle" }}-{{ checksum "android/gradle/wrapper/gradle-wrapper.properties" }}
+          paths:
+            - ~/.gradle/caches
+            - ~/.gradle/wrapper
+
+      - save_cache:
+          key: ccache-v1-<< pipeline.parameters.build_type >>-{{ checksum "package.json" }}-{{ checksum "android/build.gradle" }}
+          paths:
+            - ~/.ccache
+
+      - store_artifacts:
+          path: dist
+          destination: android-builds
+
+workflows:
+  android-build:
+    jobs:
+      - build-android

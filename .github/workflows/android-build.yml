@@ -1,0 +1,281 @@
+name: Civarımda Android Build (APK & AAB)
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_type:
+        description: "Derleme modu seçin"
+        type: choice
+        required: true
+        default: apk-fast
+        options:
+          - apk-fast
+          - apk-and-aab
+          - aab-playstore
+      publish_release:
+        description: "Telefondan tek tıkla indirmek için GitHub Release (latest-android) güncelle"
+        type: boolean
+        required: false
+        default: true
+  push:
+    branches:
+      - main
+      - master
+    paths-ignore:
+      - "**.md"
+      - "ios/**"
+      - ".vscode/**"
+      - ".circleci/**"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-android:
+    name: Build Android (${{ inputs.build_type || 'apk-fast' }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js 22 with npm cache
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: "npm"
+          cache-dependency-path: package-lock.json
+
+      - name: Install npm dependencies (PC'de npm kurmadan otomatik çalışır)
+        run: |
+          if npm ci --legacy-peer-deps --prefer-offline; then
+            echo "npm ci succeeded."
+          else
+            echo "package-lock.json is out of sync with package.json; falling back to npm install..."
+            npm install --legacy-peer-deps --no-audit --no-fund
+          fi
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v6
+        with:
+          distribution: "temurin"
+          java-version: "17"
+
+      - name: Ensure Android SDK 36 & NDK 27.1.12297006
+        run: |
+          SDKMANAGER=$(command -v sdkmanager || find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f 2>/dev/null | head -n 1 || true)
+          if [ -z "$SDKMANAGER" ]; then
+            echo "sdkmanager not found; Gradle will resolve SDK components automatically."
+            exit 0
+          fi
+          yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
+          PACKAGES=()
+          if [ ! -d "$ANDROID_HOME/platforms/android-36" ]; then PACKAGES+=("platforms;android-36"); fi
+          if [ ! -d "$ANDROID_HOME/build-tools/36.0.0" ]; then PACKAGES+=("build-tools;36.0.0"); fi
+          if [ ! -d "$ANDROID_HOME/ndk/27.1.12297006" ]; then PACKAGES+=("ndk;27.1.12297006"); fi
+          if [ ${#PACKAGES[@]} -gt 0 ]; then
+            echo "Installing missing Android SDK components: ${PACKAGES[*]}"
+            "$SDKMANAGER" "${PACKAGES[@]}"
+          else
+            echo "Required Android SDK & NDK components are already installed."
+          fi
+
+      - name: Cache C++/NDK compiler outputs (ccache)
+        uses: actions/cache@v6
+        with:
+          path: ~/.ccache
+          key: ccache-android-${{ runner.os }}-${{ inputs.build_type || 'apk-fast' }}-${{ hashFiles('package.json', 'android/build.gradle', 'android/gradle.properties') }}
+          restore-keys: |
+            ccache-android-${{ runner.os }}-${{ inputs.build_type || 'apk-fast' }}-
+            ccache-android-${{ runner.os }}-
+
+      - name: Install & configure ccache
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ccache
+          mkdir -p ~/.ccache
+          ccache --set-config=max_size=1G
+          ccache --set-config=compression=true
+          ccache --zero-stats
+
+      - name: Setup Gradle with smart caching
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Decode Release Keystore (if GitHub Secrets are configured)
+        id: signing
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ -n "$ANDROID_KEYSTORE_PASSWORD" ] && [ -n "$ANDROID_KEY_ALIAS" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | tr -d '\n\r ' | base64 -d > android/app/release.keystore
+            echo "mode=release" >> "$GITHUB_OUTPUT"
+            echo "Release keystore configured from GitHub Secrets."
+          else
+            echo "mode=debug-fallback" >> "$GITHUB_OUTPUT"
+            echo "No release keystore Secrets configured; using debug.keystore fallback (standalone phone test APK)."
+          fi
+
+      - name: Build Android APK / AAB
+        working-directory: android
+        env:
+          CCACHE_DIR: /home/runner/.ccache
+          NDK_CCACHE: ccache
+          CMAKE_C_COMPILER_LAUNCHER: ccache
+          CMAKE_CXX_COMPILER_LAUNCHER: ccache
+          MYAPP_RELEASE_STORE_FILE: release.keystore
+          MYAPP_RELEASE_STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          MYAPP_RELEASE_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          MYAPP_RELEASE_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD || secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          chmod +x gradlew
+
+          BUILD_TYPE="${{ inputs.build_type || 'apk-fast' }}"
+          TOTAL_MEM_MB=$(free -m | awk '/^Mem:/{print $2}')
+          CPU_CORES=$(nproc)
+
+          if [ "$TOTAL_MEM_MB" -ge 12000 ]; then
+            GRADLE_XMX="6144m"
+            GRADLE_META="1024m"
+          else
+            GRADLE_XMX="3584m"
+            GRADLE_META="768m"
+          fi
+
+          echo "Runner: ${CPU_CORES} vCPU / ${TOTAL_MEM_MB} MB RAM | Gradle heap: -Xmx${GRADLE_XMX} | Mode: ${BUILD_TYPE}"
+
+          GRADLE_ARGS=(
+            --no-daemon
+            --parallel
+            --build-cache
+            "-Dorg.gradle.jvmargs=-Xmx${GRADLE_XMX} -XX:MaxMetaspaceSize=${GRADLE_META} -Dfile.encoding=UTF-8"
+          )
+
+          case "$BUILD_TYPE" in
+            apk-fast)
+              ./gradlew assembleRelease \
+                -PreactNativeArchitectures=arm64-v8a \
+                "${GRADLE_ARGS[@]}"
+              ;;
+            aab-playstore)
+              ./gradlew bundleRelease \
+                -PreactNativeArchitectures=arm64-v8a,armeabi-v7a \
+                "${GRADLE_ARGS[@]}"
+              ;;
+            apk-and-aab)
+              ./gradlew assembleRelease bundleRelease \
+                -PreactNativeArchitectures=arm64-v8a,armeabi-v7a \
+                "${GRADLE_ARGS[@]}"
+              ;;
+            *)
+              echo "Unsupported build_type: $BUILD_TYPE"
+              exit 1
+              ;;
+          esac
+
+          ccache --show-stats || true
+
+      - name: Cleanup decoded keystore
+        if: always()
+        run: rm -f android/app/release.keystore
+
+      - name: Collect APK & AAB outputs
+        id: collect
+        run: |
+          mkdir -p dist
+          APK_FILE=$(find android/app/build/outputs/apk/release -maxdepth 2 -name "*.apk" 2>/dev/null | head -n 1 || true)
+          AAB_FILE=$(find android/app/build/outputs/bundle/release -maxdepth 2 -name "*.aab" 2>/dev/null | head -n 1 || true)
+
+          if [ -n "$APK_FILE" ]; then
+            cp "$APK_FILE" dist/civarimda-release.apk
+            echo "has_apk=true" >> "$GITHUB_OUTPUT"
+            echo "apk_size=$(du -h dist/civarimda-release.apk | cut -f1)" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_apk=false" >> "$GITHUB_OUTPUT"
+          fi
+
+          if [ -n "$AAB_FILE" ]; then
+            cp "$AAB_FILE" dist/civarimda-release.aab
+            echo "has_aab=true" >> "$GITHUB_OUTPUT"
+            echo "aab_size=$(du -h dist/civarimda-release.aab | cut -f1)" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_aab=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Upload APK artifact (direkt .apk, zip olmadan)
+        if: steps.collect.outputs.has_apk == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          path: dist/civarimda-release.apk
+          archive: false
+          retention-days: 14
+
+      - name: Upload AAB artifact (direkt .aab, zip olmadan)
+        if: steps.collect.outputs.has_aab == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          path: dist/civarimda-release.aab
+          archive: false
+          retention-days: 14
+
+      - name: Publish 1-tap download links to GitHub Release (latest-android)
+        if: github.event_name == 'push' || inputs.publish_release == true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="latest-android"
+          SHORT_SHA="${GITHUB_SHA::7}"
+          BUILD_TYPE="${{ inputs.build_type || 'apk-fast' }}"
+          SIGNING_MODE="${{ steps.signing.outputs.mode }}"
+          TIMESTAMP=$(date -u +"%Y-%m-%d %H:%M UTC")
+          NOTES="Derleme: \`${SHORT_SHA}\` | Tarih: ${TIMESTAMP} | Mod: \`${BUILD_TYPE}\` | İmza: \`${SIGNING_MODE}\`"
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" --title "Civarımda Android (Son Sürüm)" --notes "$NOTES"
+          else
+            gh release create "$TAG" --target "$GITHUB_SHA" --title "Civarımda Android (Son Sürüm)" --notes "$NOTES" --prerelease
+          fi
+
+          if [ -f dist/civarimda-release.apk ]; then
+            gh release upload "$TAG" dist/civarimda-release.apk --clobber
+          fi
+          if [ -f dist/civarimda-release.aab ]; then
+            gh release upload "$TAG" dist/civarimda-release.aab --clobber
+          fi
+
+      - name: Write build summary
+        if: always()
+        env:
+          PUBLISHED_RELEASE: ${{ github.event_name == 'push' || inputs.publish_release == true }}
+        run: |
+          {
+            echo "## 📱 Civarımda Android Build Özeti"
+            echo "- **Mod:** \`${{ inputs.build_type || 'apk-fast' }}\`"
+            echo "- **İmzalama:** \`${{ steps.signing.outputs.mode }}\`"
+            if [ "${{ steps.collect.outputs.has_apk }}" = "true" ]; then
+              echo "- **APK:** \`civarimda-release.apk\` (${{ steps.collect.outputs.apk_size }})"
+              if [ "$PUBLISHED_RELEASE" = "true" ]; then
+                echo "  - Telefondan tek tıkla indir: https://github.com/${{ github.repository }}/releases/download/latest-android/civarimda-release.apk"
+              else
+                echo "  - Bu sayfanın altındaki **Artifacts** bölümünden direkt \`.apk\` olarak indirebilirsiniz."
+              fi
+            fi
+            if [ "${{ steps.collect.outputs.has_aab }}" = "true" ]; then
+              echo "- **AAB (Google Play):** \`civarimda-release.aab\` (${{ steps.collect.outputs.aab_size }})"
+              if [ "$PUBLISHED_RELEASE" = "true" ]; then
+                echo "  - İndir: https://github.com/${{ github.repository }}/releases/download/latest-android/civarimda-release.aab"
+              else
+                echo "  - Bu sayfanın altındaki **Artifacts** bölümünden direkt \`.aab\` olarak indirebilirsiniz."
+              fi
+            fi
+            if [ "${{ steps.signing.outputs.mode }}" != "release" ]; then
+              echo ""
+              echo "> **Not:** GitHub Secrets içinde release keystore tanımlı olmadığı için \`debug.keystore\` ile imzalandı. Telefonda test için sorunsuz kurulur; ancak Google Play Store'a yükleyeceğiniz \`.aab\` için GitHub Secrets'a keystore eklemelisiniz."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
