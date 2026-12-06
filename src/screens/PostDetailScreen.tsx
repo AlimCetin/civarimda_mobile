@@ -16,20 +16,9 @@ import { ConfirmationModal } from '../components/ConfirmationModal';
 import { postService } from '../services/postService';
 import { authService } from '../services/authService';
 import { Post } from '../types';
-import { SOCKET_URL } from '../constants/config';
+import { getFullMediaUrl } from '../utils/media';
 
-// Video URL'ini çözümle (relative path ise full URL yap)
-const getVideoUrl = (url: string) => {
-  if (!url) return '';
-  if (url.startsWith('http') || url.startsWith('file:') || url.startsWith('content:') || url.startsWith('data:')) {
-    return url;
-  }
-  // Relative path ise base URL ekle
-  if (url.startsWith('/')) {
-    return `${SOCKET_URL}${url}`;
-  }
-  return url;
-};
+const getMediaUrl = (url?: string) => getFullMediaUrl(url || '');
 
 export const PostDetailScreen: React.FC = () => {
   const navigation = useNavigation<any>();
@@ -103,18 +92,13 @@ export const PostDetailScreen: React.FC = () => {
   };
 
   const handleVisibilityOptions = () => {
-    console.log('📤 PostDetailScreen -> SelectHiddenFollowers:', {
-      postId,
-      initialHidden: post?.hiddenFromFollowers || [],
-      initialIsPrivate: post?.isPrivate || false,
-      mode: 'post_visibility'
-    });
-
     navigation.navigate('SelectHiddenFollowers', {
       postId,
+      initialVisibility: post?.visibility,
+      initialAllowed: post?.allowedUsers || [],
       initialHidden: post?.hiddenFromFollowers || [],
       initialIsPrivate: post?.isPrivate || false,
-      mode: 'post_visibility'
+      mode: 'post_visibility',
     });
   };
 
@@ -132,9 +116,9 @@ export const PostDetailScreen: React.FC = () => {
       {isOwnPost ? (
         <View style={styles.ownPostContainer}>
           {post.video ? (
-            <Video source={{ uri: getVideoUrl(post.video as string) }} style={styles.image} resizeMode="contain" controls />
+            <Video source={{ uri: getMediaUrl(post.video as string) }} style={styles.image} resizeMode="contain" controls />
           ) : post.image ? (
-            <Image source={{ uri: post.image }} style={styles.image} />
+            <Image source={{ uri: getMediaUrl(post.image) }} style={styles.image} />
           ) : null}
 
           <TouchableOpacity
@@ -162,10 +146,12 @@ export const PostDetailScreen: React.FC = () => {
                 color="#000"
               />
               <Text style={styles.actionText}>
-                {post.isPrivate
-                  ? (post.hiddenFromFollowers && post.hiddenFromFollowers.length > 0
+                {post.visibility === 'selected_users'
+                  ? `Seçili (${post.allowedUsers?.length || 0} kişi)`
+                  : post.isPrivate
+                  ? post.hiddenFromFollowers && post.hiddenFromFollowers.length > 0
                     ? `Takipçiler (${post.hiddenFromFollowers.length} hariç)`
-                    : 'Takipçiler')
+                    : 'Takipçiler'
                   : 'Herkese Açık'}
               </Text>
             </TouchableOpacity>
@@ -229,9 +215,9 @@ export const PostDetailScreen: React.FC = () => {
           </View>
 
           {post.video ? (
-            <Video source={{ uri: getVideoUrl(post.video as string) }} style={styles.image} resizeMode="contain" controls />
+            <Video source={{ uri: getMediaUrl(post.video as string) }} style={styles.image} resizeMode="contain" controls />
           ) : post.image ? (
-            <Image source={{ uri: post.image }} style={styles.image} />
+            <Image source={{ uri: getMediaUrl(post.image) }} style={styles.image} />
           ) : null}
 
           <View style={styles.actions}>

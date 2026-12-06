@@ -43,6 +43,13 @@ export const MenuScreen = () => {
             screen: 'BusinessAds',
         },
         {
+            id: 'business-qr',
+            title: 'QR & Davet',
+            icon: 'qr-code-outline',
+            color: '#6366F1',
+            screen: 'BusinessQr',
+        },
+        {
             id: 'appointments',
             title: 'Randevular',
             icon: 'calendar-outline',

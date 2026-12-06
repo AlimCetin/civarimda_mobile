@@ -12,6 +12,10 @@ export interface RegionalNewsItem {
   scope: NewsScope;
   city: string | null;
   imageUrl: string | null;
+  sourceUrl?: string | null;
+  sourceName?: string | null;
+  isAutoFetched?: boolean;
+  publishedAt?: string | null;
   isPinned: boolean;
   isActive: boolean;
   expiresAt: string | null;

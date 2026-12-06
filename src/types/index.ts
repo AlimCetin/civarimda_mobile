@@ -18,7 +18,16 @@ export interface User {
   warningCount?: number;
   bannedUntil?: string;
   isPermanentlyBanned?: boolean;
+  isBusiness?: boolean;
+  businessName?: string | null;
+  businessCategory?: string | null;
+  businessPhone?: string | null;
+  businessCity?: string | null;
+  businessAddress?: string | null;
+  businessVerified?: boolean;
 }
+
+export type PostVisibility = 'public' | 'followers' | 'selected_users' | 'excluded_followers';
 
 export interface Post {
   id: string;
@@ -34,6 +43,8 @@ export interface Post {
   isSaved?: boolean;
   isHidden?: boolean;
   isPrivate?: boolean;
+  visibility?: PostVisibility;
+  allowedUsers?: string[];
   hiddenFromFollowers?: string[];
   createdAt: string;
   // Ad fields
@@ -55,6 +66,9 @@ export interface Comment {
 export interface Confession {
   id: string;
   text: string;
+  city?: string;
+  distance?: number;
+  isMine?: boolean;
   likeCount: number;
   commentCount: number;
   isLiked: boolean;
@@ -96,7 +110,7 @@ export interface Conversation {
 
 export interface Notification {
   id: string;
-  type: 'like' | 'comment' | 'follow' | 'message';
+  type: 'like' | 'comment' | 'follow' | 'message' | 'appointment';
   fromUser: User;
   postId?: string;
   commentId?: string;
@@ -111,7 +125,7 @@ export interface Report {
   id: string;
   reporterId: string;
   reportedId: string;
-  type: 'user' | 'post' | 'comment' | 'message';
+  type: 'user' | 'post' | 'comment' | 'message' | 'place' | 'campaign' | 'confession';
   reason: 'spam' | 'harassment' | 'inappropriate_content' | 'copyright' | 'fake_news' | 'hate_speech' | 'other';
   description?: string;
   status: 'pending' | 'in_review' | 'resolved' | 'rejected';

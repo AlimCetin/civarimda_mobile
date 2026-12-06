@@ -13,6 +13,32 @@ export const adService = {
     return data;
   },
 
+  getFreeTierPolicy: async (): Promise<{
+    durationDays: number;
+    maxImpressions: number;
+    limitPerBusiness: number;
+  }> => {
+    const { data } = await api.get('/ads/free-tier-policy');
+    return data;
+  },
+
+  initiatePaymentCheckout: async (packageId: string, callbackUrl?: string) => {
+    const { data } = await api.post(`/payments/packages/${packageId}/checkout`, {
+      callbackUrl,
+    });
+    return data;
+  },
+
+  completeSandboxCheckout: async (purchaseId: string) => {
+    const { data } = await api.post(`/payments/sandbox/${purchaseId}/complete`);
+    return data;
+  },
+
+  getPurchaseStatus: async (purchaseId: string) => {
+    const { data } = await api.get(`/payments/purchases/${purchaseId}`);
+    return data;
+  },
+
   getPackages: async () => {
     const { data } = await api.get('/ads/packages');
     return data;

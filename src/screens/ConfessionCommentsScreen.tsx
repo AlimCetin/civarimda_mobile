@@ -49,12 +49,8 @@ export const ConfessionCommentsScreen: React.FC = () => {
             setConfession(confessionData);
             setComments(commentsData);
 
-            // Ownership check
-            const currentUser = authService.getCurrentUser() as any;
-            const currentUserId = currentUser?.id;
-            const authorId = (confessionData as any).userId;
-
-            setIsOwnConfession(Boolean(currentUserId && authorId && currentUserId === authorId));
+            // Gerçek anonimlik: Sunucu userId sızdırmaz, isMine bayrağı döner
+            setIsOwnConfession(Boolean(confessionData.isMine));
         } catch (error) {
             console.error('Veriler yüklenemedi:', error);
             showToast('Bilgiler yüklenemedi', 'error');
@@ -159,7 +155,9 @@ export const ConfessionCommentsScreen: React.FC = () => {
                             confession && (
                                 <View style={styles.headerCard}>
                                     <View style={styles.headerInfo}>
-                                        <Text style={styles.headerTitle}>İtiraf</Text>
+                                        <Text style={styles.headerTitle}>
+                                            {confession.city ? `İtiraf • ${confession.city}` : 'İtiraf'}
+                                        </Text>
                                         <Text style={styles.headerDate}>
                                             {new Date(confession.createdAt).toLocaleDateString('tr-TR')}
                                         </Text>

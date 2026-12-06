@@ -1,76 +1,93 @@
-import axios from 'axios';
-import { getApiBaseUrl } from '../constants/config';
-import { authService } from './authService';
+import api from './api';
 import { Confession, ConfessionComment } from '../types';
 
-const getHeaders = async () => {
-    const token = await authService.getToken();
-    return {
-        Authorization: `Bearer ${token}`,
-    };
-};
+export interface ConfessionRulesResponse {
+  dailyLimit: number;
+  usedToday: number;
+  remainingToday: number;
+  minLength: number;
+  maxLength: number;
+  autoHideReportThreshold: number;
+  rules: string[];
+}
+
+export interface CreateConfessionPayload {
+  text: string;
+  city?: string;
+  latitude?: number;
+  longitude?: number;
+}
 
 export const confessionService = {
-    getConfessions: async (page = 1, limit = 20): Promise<Confession[]> => {
-        const headers = await getHeaders();
-        const response = await axios.get(`${getApiBaseUrl()}/confessions`, {
-            params: { page, limit },
-            headers,
-        });
-        return response.data;
-    },
+  getRules: async (): Promise<ConfessionRulesResponse> => {
+    const { data } = await api.get<ConfessionRulesResponse>('/confessions/rules');
+    return data;
+  },
 
-    getMyConfessions: async (page = 1, limit = 20): Promise<Confession[]> => {
-        const headers = await getHeaders();
-        const response = await axios.get(`${getApiBaseUrl()}/confessions/me`, {
-            params: { page, limit },
-            headers,
-        });
-        return response.data;
-    },
+  getConfessions: async (
+    page = 1,
+    limit = 20,
+    options?: { city?: string; lat?: number; lng?: number; radius?: number },
+  ): Promise<Confession[]> => {
+    const params: Record<string, any> = { page, limit };
+    if (options?.city) params.city = options.city;
+    if (options?.lat !== undefined) params.lat = options.lat;
+    if (options?.lng !== undefined) params.lng = options.lng;
+    if (options?.radius !== undefined) params.radius = options.radius;
+    const { data } = await api.get<Confession[]>('/confessions', { params });
+    return data;
+  },
 
-    createConfession: async (text: string): Promise<Confession> => {
-        const headers = await getHeaders();
-        const response = await axios.post(`${getApiBaseUrl()}/confessions`, { text }, { headers });
-        return response.data;
-    },
+  getMyConfessions: async (page = 1, limit = 20): Promise<Confession[]> => {
+    const { data } = await api.get<Confession[]>('/confessions/me', {
+      params: { page, limit },
+    });
+    return data;
+  },
 
-    likeConfession: async (id: string): Promise<any> => {
-        const headers = await getHeaders();
-        const response = await axios.post(`${getApiBaseUrl()}/confessions/${id}/like`, {}, { headers });
-        return response.data;
-    },
+  createConfession: async (payload: CreateConfessionPayload | string): Promise<Confession> => {
+    const body = typeof payload === 'string' ? { text: payload } : payload;
+    const { data } = await api.post<Confession>('/confessions', body);
+    return data;
+  },
 
-    getComments: async (id: string, page = 1, limit = 20): Promise<ConfessionComment[]> => {
-        const headers = await getHeaders();
-        const response = await axios.get(`${getApiBaseUrl()}/confessions/${id}/comments`, {
-            params: { page, limit },
-            headers,
-        });
-        return response.data;
-    },
+  likeConfession: async (id: string): Promise<{ liked: boolean; likeCount: number }> => {
+    const { data } = await api.post(`/confessions/${id}/like`, {});
+    return data;
+  },
 
-    addComment: async (id: string, text: string): Promise<ConfessionComment> => {
-        const headers = await getHeaders();
-        const response = await axios.post(`${getApiBaseUrl()}/confessions/${id}/comments`, { text }, { headers });
-        return response.data;
-    },
+  getComments: async (id: string, page = 1, limit = 20): Promise<ConfessionComment[]> => {
+    const { data } = await api.get<ConfessionComment[]>(`/confessions/${id}/comments`, {
+      params: { page, limit },
+    });
+    return data;
+  },
 
-    reportConfession: async (id: string, reason: string): Promise<any> => {
-        const headers = await getHeaders();
-        const response = await axios.post(`${getApiBaseUrl()}/confessions/${id}/report`, { reason }, { headers });
-        return response.data;
-    },
+  addComment: async (id: string, text: string): Promise<ConfessionComment> => {
+    const { data } = await api.post<ConfessionComment>(`/confessions/${id}/comments`, { text });
+    return data;
+  },
 
-    getConfessionById: async (id: string): Promise<Confession> => {
-        const headers = await getHeaders();
-        const response = await axios.get(`${getApiBaseUrl()}/confessions/${id}`, { headers });
-        return response.data;
-    },
+  reportConfession: async (
+    id: string,
+    reason: string,
+  ): Promise<{ success: boolean; autoHidden?: boolean; reportCount?: number }> => {
+    const { data } = await api.post(`/confessions/${id}/report`, { reason });
+    return data;
+  },
 
-    deleteConfession: async (id: string): Promise<any> => {
-        const headers = await getHeaders();
-        const response = await axios.delete(`${getApiBaseUrl()}/confessions/${id}`, { headers });
-        return response.data;
-    },
+  blockAuthor: async (id: string): Promise<{ success: boolean }> => {
+    const { data } = await api.post(`/confessions/${id}/block-author`, {});
+    return data;
+  },
+
+  getConfessionById: async (id: string): Promise<Confession> => {
+    const { data } = await api.get<Confession>(`/confessions/${id}`);
+    return data;
+  },
+
+  deleteConfession: async (id: string): Promise<{ success: boolean }> => {
+    const { data } = await api.delete(`/confessions/${id}`);
+    return data;
+  },
 };

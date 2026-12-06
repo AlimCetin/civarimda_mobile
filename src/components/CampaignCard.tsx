@@ -7,6 +7,7 @@ import { authService } from '../services/authService';
 import { campaignService } from '../services/campaignService';
 import { userService } from '../services/userService';
 import { locationService } from '../services/locationService';
+import { getFullMediaUrl } from '../utils/media';
 import { useToast } from '../context/ToastContext';
 import { CustomActionSheet, ActionSheetOption } from './CustomActionSheet';
 
@@ -18,7 +19,9 @@ export const CampaignCard = ({ item, onClaim, hideOptions = false }: { item: any
     const [likeCount, setLikeCount] = useState(item.likeCount || 0);
 
     const currentUser: any = authService.getCurrentUser();
-    const canManage = currentUser?.id === item.createdBy ||
+    const canManage =
+        currentUser?.id === item.userId ||
+        currentUser?.id === item.createdBy ||
         currentUser?.role === 'admin' ||
         currentUser?.role === 'moderator' ||
         currentUser?.role === 'super_admin';
@@ -133,7 +136,7 @@ export const CampaignCard = ({ item, onClaim, hideOptions = false }: { item: any
             </View>
 
             <View style={styles.imageContainer}>
-                <Image source={{ uri: item.imageUrl }} style={styles.image} />
+                <Image source={{ uri: getFullMediaUrl(item.imageUrl || '') }} style={styles.image} />
                 <View style={[styles.discountBadge, styles.discountBadgeAbsolute]}>
                     <Text style={styles.discountText}>%{item.discountRate} İNDİRİM</Text>
                 </View>

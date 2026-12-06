@@ -61,15 +61,8 @@ export const BlockedUsersScreen: React.FC = () => {
     }
   };
 
-  const handleUserPress = (userId: string) => {
-    navigation.navigate('Profile', { userId });
-  };
-
   const renderUser = ({ item }: { item: User }) => (
-    <TouchableOpacity
-      style={styles.userItem}
-      onPress={() => handleUserPress(item.id)}
-      activeOpacity={0.7}>
+    <View style={styles.userItem}>
       <Image
         source={{ uri: item.avatar || 'https://via.placeholder.com/50' }}
         style={styles.avatar}
@@ -80,13 +73,10 @@ export const BlockedUsersScreen: React.FC = () => {
       </View>
       <TouchableOpacity
         style={styles.unblockButton}
-        onPress={(e) => {
-          e.stopPropagation();
-          handleUnblock(item.id);
-        }}>
+        onPress={() => handleUnblock(item.id)}>
         <Text style={styles.unblockText}>Engeli Kaldır</Text>
       </TouchableOpacity>
-    </TouchableOpacity>
+    </View>
   );
 
   if (loading) {

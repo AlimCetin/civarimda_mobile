@@ -13,17 +13,21 @@ import {
   Image,
   StatusBar,
 } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useRoute } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/Ionicons';
 import { useToast } from '../context/ToastContext';
 import { authService } from '../services/authService';
 
 export const RegisterScreen: React.FC = () => {
   const navigation = useNavigation<any>();
+  const route = useRoute<any>();
   const { showToast } = useToast();
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [referralCode, setReferralCode] = useState<string>(
+    route.params?.ref ? String(route.params.ref).toUpperCase() : '',
+  );
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
 
@@ -68,7 +72,10 @@ export const RegisterScreen: React.FC = () => {
       await authService.register(
         email.trim().toLowerCase(),
         password,
-        fullName.trim()
+        fullName.trim(),
+        {
+          referralCode: referralCode.trim() || undefined,
+        },
       );
       // Başarılı kayıt sonrası ana sayfaya yönlendir
       navigation.reset({
@@ -184,6 +191,24 @@ export const RegisterScreen: React.FC = () => {
                   color="#64748b"
                 />
               </TouchableOpacity>
+            </View>
+          </View>
+
+          {/* Optional Business QR / Referral Code Input */}
+          <View style={styles.inputGroup}>
+            <Text style={styles.inputLabel}>İşletme QR / Davet Kodu (Opsiyonel)</Text>
+            <View style={styles.inputWrapper}>
+              <Icon name="qr-code-outline" size={20} color="#64748b" style={styles.inputIcon} />
+              <TextInput
+                style={styles.inputField}
+                placeholder="Örn: ESN-A1B2C3"
+                placeholderTextColor="#94a3b8"
+                value={referralCode}
+                onChangeText={(val) => setReferralCode(val.toUpperCase())}
+                autoCapitalize="characters"
+                autoCorrect={false}
+                editable={!loading}
+              />
             </View>
           </View>
 

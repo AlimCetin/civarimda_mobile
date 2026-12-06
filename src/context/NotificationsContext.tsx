@@ -80,6 +80,8 @@ export const NotificationsProvider: React.FC<{ children: React.ReactNode }> = ({
                     message = `${data.data.fromUser?.fullName || 'Biri'} gönderinize yorum yaptı.`;
                 } else if (data.type === 'message') {
                     message = `${data.data.sender?.fullName || 'Biri'} size mesaj gönderdi.`;
+                } else if (data.type === 'appointment') {
+                    message = `${data.data.fromUser?.fullName || 'İşletme / Müşteri'} bir randevu işlemi gerçekleştirdi.`;
                 }
 
                 showToast(message, 'info');

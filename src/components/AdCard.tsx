@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -19,6 +19,14 @@ interface AdCardProps {
 }
 
 export const AdCard: React.FC<AdCardProps> = React.memo(({ ad }) => {
+  const impressionRecordedRef = useRef(false);
+
+  useEffect(() => {
+    if (ad?.id && !impressionRecordedRef.current) {
+      impressionRecordedRef.current = true;
+      adService.recordImpression(ad.id).catch(() => {});
+    }
+  }, [ad?.id]);
 
   const handleAdClick = async () => {
     try {

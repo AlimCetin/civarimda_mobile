@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -6,63 +6,95 @@ import {
   TouchableOpacity,
   Image,
   StyleSheet,
-  Alert,
-  Switch,
   ScrollView,
-  Platform,
-  ActionSheetIOS,
   SafeAreaView,
   ActivityIndicator,
 } from 'react-native';
-import { useNavigation, useRoute, useFocusEffect } from '@react-navigation/native';
+import { useNavigation, useRoute } from '@react-navigation/native';
 import { useToast } from '../context/ToastContext';
 import ImagePicker from 'react-native-image-crop-picker';
-import { launchImageLibrary } from 'react-native-image-picker';
 import Video from 'react-native-video';
 import Icon from 'react-native-vector-icons/Ionicons';
 import { postService } from '../services/postService';
 import { MediaPickerModal } from '../components/MediaPickerModal';
+import { PostVisibility } from '../types';
+
+const MAX_VIDEO_SIZE_BYTES = 20 * 1024 * 1024; // 20 MB
+const MAX_VIDEO_DURATION_MS = 30 * 1000; // 30 saniye
+
+const VISIBILITY_OPTIONS: Array<{
+  key: PostVisibility;
+  label: string;
+  desc: string;
+  icon: string;
+}> = [
+  { key: 'public', label: 'Herkes', desc: 'Tüm kullanıcılar görebilir', icon: 'earth-outline' },
+  { key: 'followers', label: 'Takipçilerim', desc: 'Sadece takipçilerin görebilir', icon: 'people-outline' },
+  {
+    key: 'selected_users',
+    label: 'Seçtiğim Kişiler',
+    desc: 'Yalnızca seçtiğin kişiler görebilir',
+    icon: 'person-add-outline',
+  },
+  {
+    key: 'excluded_followers',
+    label: 'Bazı Takipçilerden Gizle',
+    desc: 'Seçtiklerin hariç tüm takipçilerin görür',
+    icon: 'eye-off-outline',
+  },
+];
 
 export const CreateScreen: React.FC = () => {
   const navigation = useNavigation<any>();
   const { showToast } = useToast();
   const route = useRoute<any>();
   const [image, setImage] = useState<string | null>(null);
+  const [imageMime, setImageMime] = useState<string>('image/jpeg');
   const [video, setVideo] = useState<string | null>(null);
   const [caption, setCaption] = useState('');
-  const [isPrivate, setIsPrivate] = useState(false);
+  const [visibility, setVisibility] = useState<PostVisibility>('public');
+  const [allowedUsers, setAllowedUsers] = useState<string[]>([]);
   const [hiddenFromFollowers, setHiddenFromFollowers] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
   const [modalVisible, setModalVisible] = useState(false);
   const [modalType, setModalType] = useState<'image' | 'video'>('image');
 
-  // Ekrana blur olduğunda (kullanıcı başka ekrana geçtiğinde) form verilerini temizle
-  useFocusEffect(
-    React.useCallback(() => {
-      if (route?.params?.hiddenFromFollowers) {
-        setHiddenFromFollowers(route.params.hiddenFromFollowers);
-        // Clear params after reading to avoid stale data
-        navigation.setParams({ hiddenFromFollowers: undefined });
-      }
+  // SelectHiddenFollowers ekranından dönen seçimleri state'i silmeden al
+  useEffect(() => {
+    const params = route?.params;
+    if (!params) return;
 
-      // Cleanup function: ekrandan ayrılırken form verilerini temizle
-      return () => {
-        setImage(null);
-        setVideo(null);
-        setCaption('');
-        setIsPrivate(false);
-        setHiddenFromFollowers([]);
-      };
-    }, [route?.params?.hiddenFromFollowers, navigation])
-  );
+    let consumed = false;
+    if (params.visibility) {
+      setVisibility(params.visibility);
+      consumed = true;
+    }
+    if (Array.isArray(params.allowedUsers)) {
+      setAllowedUsers(params.allowedUsers);
+      consumed = true;
+    }
+    if (Array.isArray(params.hiddenFromFollowers)) {
+      setHiddenFromFollowers(params.hiddenFromFollowers);
+      consumed = true;
+    }
+    if (consumed) {
+      navigation.setParams({
+        visibility: undefined,
+        allowedUsers: undefined,
+        hiddenFromFollowers: undefined,
+      });
+    }
+  }, [route?.params?.visibility, route?.params?.allowedUsers, route?.params?.hiddenFromFollowers, navigation]);
 
-  const showImagePickerOptions = () => {
-    setModalType('image');
-    setModalVisible(true);
+  const resetForm = () => {
+    setImage(null);
+    setImageMime('image/jpeg');
+    setVideo(null);
+    setCaption('');
+    setVisibility('public');
+    setAllowedUsers([]);
+    setHiddenFromFollowers([]);
   };
-
-const MAX_VIDEO_SIZE_BYTES = 20 * 1024 * 1024; // 20 MB
-const MAX_VIDEO_DURATION_MS = 30 * 1000; // 30 saniye
 
   const pickImageFromCamera = () => {
     setVideo(null);
@@ -73,7 +105,7 @@ const MAX_VIDEO_DURATION_MS = 30 * 1000; // 30 saniye
       compressImageMaxHeight: 1080,
       cropping: true,
       compressImageQuality: 0.8,
-      includeBase64: true,
+      includeBase64: false,
       cropperStatusBarColor: '#000000',
       cropperToolbarColor: '#000000',
       cropperToolbarWidgetColor: '#ffffff',
@@ -82,11 +114,11 @@ const MAX_VIDEO_DURATION_MS = 30 * 1000; // 30 saniye
       freeStyleCropEnabled: false,
       hideBottomControls: false,
     })
-      .then((image) => {
-        const img = image as any;
-        if (img.data) {
-          const base64Image = `data:${img.mime};base64,${img.data}`;
-          setImage(base64Image);
+      .then((picked) => {
+        const img = picked as any;
+        if (img?.path) {
+          setImage(img.path);
+          setImageMime(img.mime || 'image/jpeg');
         }
       })
       .catch((error) => {
@@ -106,7 +138,7 @@ const MAX_VIDEO_DURATION_MS = 30 * 1000; // 30 saniye
       compressImageMaxHeight: 1080,
       cropping: true,
       compressImageQuality: 0.8,
-      includeBase64: true,
+      includeBase64: false,
       cropperStatusBarColor: '#000000',
       cropperToolbarColor: '#000000',
       cropperToolbarWidgetColor: '#ffffff',
@@ -115,11 +147,11 @@ const MAX_VIDEO_DURATION_MS = 30 * 1000; // 30 saniye
       freeStyleCropEnabled: false,
       hideBottomControls: false,
     })
-      .then((image) => {
-        const img = image as any;
-        if (img.data) {
-          const base64Image = `data:${img.mime};base64,${img.data}`;
-          setImage(base64Image);
+      .then((picked) => {
+        const img = picked as any;
+        if (img?.path) {
+          setImage(img.path);
+          setImageMime(img.mime || 'image/jpeg');
         }
       })
       .catch((error) => {
@@ -128,10 +160,6 @@ const MAX_VIDEO_DURATION_MS = 30 * 1000; // 30 saniye
           showToast('Resim seçilemedi', 'error');
         }
       });
-  };
-
-  const pickImage = () => {
-    showImagePickerOptions();
   };
 
   const validateSelectedVideo = (picked: { path?: string; size?: number; duration?: number | null }) => {
@@ -182,9 +210,22 @@ const MAX_VIDEO_DURATION_MS = 30 * 1000; // 30 saniye
       });
   };
 
-  const pickVideo = () => {
-    setModalType('video');
-    setModalVisible(true);
+  const handleSelectVisibility = (next: PostVisibility) => {
+    setVisibility(next);
+    if (next === 'public' || next === 'followers') {
+      setAllowedUsers([]);
+      setHiddenFromFollowers([]);
+    }
+  };
+
+  const openAudiencePicker = (modeType: 'selected_users' | 'excluded_followers') => {
+    navigation.navigate('SelectHiddenFollowers', {
+      initialVisibility: modeType,
+      initialAllowed: allowedUsers,
+      initialHidden: hiddenFromFollowers,
+      initialIsPrivate: true,
+      mode: 'create_post',
+    });
   };
 
   const handlePost = async () => {
@@ -193,22 +234,31 @@ const MAX_VIDEO_DURATION_MS = 30 * 1000; // 30 saniye
       return;
     }
 
+    if (visibility === 'selected_users' && allowedUsers.length === 0) {
+      showToast('Lütfen gönderiyi görebilecek en az bir kişi seçin', 'warning');
+      return;
+    }
+
     try {
       setLoading(true);
-      await postService.createPost(image || undefined, caption, isPrivate, hiddenFromFollowers, video || undefined);
+      await postService.createPost(
+        image || undefined,
+        caption,
+        visibility !== 'public',
+        visibility === 'excluded_followers' ? hiddenFromFollowers : [],
+        video || undefined,
+        visibility,
+        visibility === 'selected_users' ? allowedUsers : [],
+        imageMime,
+      );
 
-      // Post başarıyla paylaşıldıktan sonra state'leri temizle
-      setImage(null);
-      setVideo(null);
-      setCaption('');
-      setIsPrivate(false);
-      setHiddenFromFollowers([]);
-
+      resetForm();
       showToast('Gönderi paylaşıldı', 'success');
       navigation.goBack();
-    } catch (error) {
+    } catch (error: any) {
       console.error('Gönderi paylaşma hatası:', error);
-      showToast('Gönderi paylaşılamadı', 'error');
+      const msg = error?.response?.data?.message || 'Gönderi paylaşılamadı';
+      showToast(Array.isArray(msg) ? msg[0] : msg, 'error');
     } finally {
       setLoading(false);
     }
@@ -217,7 +267,11 @@ const MAX_VIDEO_DURATION_MS = 30 * 1000; // 30 saniye
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()}>
+        <TouchableOpacity
+          onPress={() => {
+            resetForm();
+            navigation.goBack();
+          }}>
           <Text style={styles.cancel}>İptal</Text>
         </TouchableOpacity>
         <Text style={styles.title}>Yeni Gönderi</Text>
@@ -230,7 +284,7 @@ const MAX_VIDEO_DURATION_MS = 30 * 1000; // 30 saniye
         </TouchableOpacity>
       </View>
 
-      <ScrollView style={styles.content}>
+      <ScrollView style={styles.content} contentContainerStyle={{ paddingBottom: 32 }}>
         {image || video ? (
           <View>
             {image ? (
@@ -243,8 +297,7 @@ const MAX_VIDEO_DURATION_MS = 30 * 1000; // 30 saniye
               onPress={() => {
                 setImage(null);
                 setVideo(null);
-              }}
-            >
+              }}>
               <Icon name="close-circle-outline" size={26} color="#fff" />
               <Text style={styles.changeMediaText}>Medyayı Değiştir</Text>
             </TouchableOpacity>
@@ -252,15 +305,25 @@ const MAX_VIDEO_DURATION_MS = 30 * 1000; // 30 saniye
         ) : (
           <View style={styles.uploadArea}>
             <Icon name="cloud-upload-outline" size={68} color="#9C27B0" />
-            <Text style={styles.uploadTitle}>Fotoğraf veya Video Seç</Text>
+            <Text style={styles.uploadTitle}>Fotoğraf veya Kısa Video Seç</Text>
             <View style={styles.buttonRow}>
-              <TouchableOpacity style={styles.mediaButton} onPress={pickImage}>
+              <TouchableOpacity
+                style={styles.mediaButton}
+                onPress={() => {
+                  setModalType('image');
+                  setModalVisible(true);
+                }}>
                 <Icon name="images-outline" size={36} color="#9C27B0" />
                 <Text style={styles.mediaButtonText}>Fotoğraf</Text>
               </TouchableOpacity>
-              <TouchableOpacity style={styles.mediaButton} onPress={pickVideo}>
+              <TouchableOpacity
+                style={styles.mediaButton}
+                onPress={() => {
+                  setModalType('video');
+                  setModalVisible(true);
+                }}>
                 <Icon name="play-circle-outline" size={36} color="#9C27B0" />
-                <Text style={styles.mediaButtonText}>Video</Text>
+                <Text style={styles.mediaButtonText}>Kısa Video</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -276,35 +339,54 @@ const MAX_VIDEO_DURATION_MS = 30 * 1000; // 30 saniye
         />
 
         <View style={styles.privacySection}>
-          <View style={styles.privacyItem}>
-            <View style={styles.privacyLeft}>
-              <Icon name="lock-closed-outline" size={24} color="#424242" />
-              <View style={styles.privacyTextContainer}>
-                <Text style={styles.privacyTitle}>Sadece Takipçiler</Text>
-                <Text style={styles.privacyDescription}>
-                  Gönderiyi sadece takip edenleriniz görebilir
-                </Text>
-              </View>
-            </View>
-            <Switch
-              value={isPrivate}
-              onValueChange={setIsPrivate}
-              trackColor={{ false: '#dbdbdb', true: '#0095f6' }}
-              thumbColor="#fff"
-            />
-          </View>
+          <Text style={styles.sectionHeading}>Kimler Görebilir?</Text>
+          {VISIBILITY_OPTIONS.map((opt) => {
+            const active = visibility === opt.key;
+            return (
+              <TouchableOpacity
+                key={opt.key}
+                style={[styles.visibilityOption, active && styles.visibilityOptionActive]}
+                onPress={() => handleSelectVisibility(opt.key)}>
+                <Icon
+                  name={opt.icon}
+                  size={22}
+                  color={active ? '#0095f6' : '#555'}
+                />
+                <View style={styles.privacyTextContainer}>
+                  <Text style={[styles.privacyTitle, active && { color: '#0095f6' }]}>
+                    {opt.label}
+                  </Text>
+                  <Text style={styles.privacyDescription}>{opt.desc}</Text>
+                </View>
+                <Icon
+                  name={active ? 'radio-button-on' : 'radio-button-off'}
+                  size={20}
+                  color={active ? '#0095f6' : '#bbb'}
+                />
+              </TouchableOpacity>
+            );
+          })}
 
-          {isPrivate && (
+          {visibility === 'selected_users' && (
             <TouchableOpacity
               style={styles.manageButton}
-              onPress={() => {
-                navigation.navigate('SelectHiddenFollowers', {
-                  initialHidden: hiddenFromFollowers,
-                });
-              }}>
+              onPress={() => openAudiencePicker('selected_users')}>
+              <Icon name="people-circle-outline" size={22} color="#0095f6" />
+              <Text style={styles.manageButtonText}>
+                Görebilecek Kişileri Seç {allowedUsers.length > 0 ? `(${allowedUsers.length} kişi)` : ''}
+              </Text>
+              <Icon name="chevron-forward-outline" size={22} color="#757575" />
+            </TouchableOpacity>
+          )}
+
+          {visibility === 'excluded_followers' && (
+            <TouchableOpacity
+              style={styles.manageButton}
+              onPress={() => openAudiencePicker('excluded_followers')}>
               <Icon name="eye-off-outline" size={22} color="#9C27B0" />
               <Text style={styles.manageButtonText}>
-                Belirli Takipçilerden Gizle {hiddenFromFollowers.length > 0 && `(${hiddenFromFollowers.length})`}
+                Gizlenecek Takipçileri Seç{' '}
+                {hiddenFromFollowers.length > 0 ? `(${hiddenFromFollowers.length} kişi)` : ''}
               </Text>
               <Icon name="chevron-forward-outline" size={22} color="#757575" />
             </TouchableOpacity>
@@ -315,7 +397,7 @@ const MAX_VIDEO_DURATION_MS = 30 * 1000; // 30 saniye
       <MediaPickerModal
         isVisible={modalVisible}
         onClose={() => setModalVisible(false)}
-        title={modalType === 'image' ? 'Fotoğraf Seç' : 'Video Seç'}
+        title={modalType === 'image' ? 'Fotoğraf Seç' : 'Kısa Video Seç (Maks. 30 sn)'}
         onSelectCamera={modalType === 'image' ? pickImageFromCamera : pickVideoFromCamera}
         onSelectGallery={modalType === 'image' ? pickImageFromGallery : pickVideoFromGallery}
       />
@@ -324,10 +406,7 @@ const MAX_VIDEO_DURATION_MS = 30 * 1000; // 30 saniye
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#fff',
-  },
+  container: { flex: 1, backgroundColor: '#fff' },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -336,25 +415,12 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: '#dbdbdb',
   },
-  cancel: {
-    fontSize: 16,
-    color: '#000',
-  },
-  title: {
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  share: {
-    fontSize: 16,
-    color: '#0095f6',
-    fontWeight: '600',
-  },
-  content: {
-    flex: 1,
-    padding: 12,
-  },
+  cancel: { fontSize: 16, color: '#000' },
+  title: { fontSize: 16, fontWeight: '600' },
+  share: { fontSize: 16, color: '#0095f6', fontWeight: '600' },
+  content: { flex: 1, padding: 12 },
   uploadArea: {
-    height: 350,
+    height: 300,
     borderWidth: 2,
     borderColor: '#dbdbdb',
     borderStyle: 'dashed',
@@ -364,41 +430,21 @@ const styles = StyleSheet.create({
     marginBottom: 12,
     backgroundColor: '#fafafa',
   },
-  uploadTitle: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: '#262626',
-    marginTop: 16,
-    marginBottom: 24,
-  },
-  buttonRow: {
-    flexDirection: 'row',
-    gap: 16,
-    marginTop: 8,
-  },
+  uploadTitle: { fontSize: 18, fontWeight: '600', color: '#262626', marginTop: 14, marginBottom: 20 },
+  buttonRow: { flexDirection: 'row', gap: 16, marginTop: 8 },
   mediaButton: {
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: '#fff',
     paddingVertical: 16,
-    paddingHorizontal: 24,
+    paddingHorizontal: 22,
     borderRadius: 12,
     borderWidth: 2,
     borderColor: '#0095f6',
-    minWidth: 120,
+    minWidth: 125,
   },
-  mediaButtonText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#0095f6',
-    marginTop: 8,
-  },
-  preview: {
-    width: '100%',
-    height: 300,
-    borderRadius: 8,
-    marginBottom: 12,
-  },
+  mediaButtonText: { fontSize: 14, fontWeight: '600', color: '#0095f6', marginTop: 8 },
+  preview: { width: '100%', height: 300, borderRadius: 8, marginBottom: 12 },
   changeMediaButton: {
     position: 'absolute',
     top: 12,
@@ -411,14 +457,10 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     gap: 6,
   },
-  changeMediaText: {
-    color: '#fff',
-    fontSize: 14,
-    fontWeight: '600',
-  },
+  changeMediaText: { color: '#fff', fontSize: 14, fontWeight: '600' },
   captionInput: {
     fontSize: 16,
-    minHeight: 100,
+    minHeight: 90,
     textAlignVertical: 'top',
     borderWidth: 1,
     borderColor: '#dbdbdb',
@@ -427,48 +469,41 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   privacySection: {
-    marginTop: 12,
+    marginTop: 8,
     padding: 12,
     backgroundColor: '#fafafa',
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#efefef',
+  },
+  sectionHeading: { fontSize: 15, fontWeight: '700', color: '#111', marginBottom: 10 },
+  visibilityOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 10,
+    paddingHorizontal: 10,
     borderRadius: 8,
+    backgroundColor: '#fff',
+    marginBottom: 8,
+    borderWidth: 1,
+    borderColor: '#eaeaea',
   },
-  privacyItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+  visibilityOptionActive: {
+    borderColor: '#0095f6',
+    backgroundColor: '#f0f8ff',
   },
-  privacyLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flex: 1,
-  },
-  privacyTextContainer: {
-    marginLeft: 12,
-    flex: 1,
-  },
-  privacyTitle: {
-    fontSize: 16,
-    fontWeight: '600',
-    marginBottom: 2,
-  },
-  privacyDescription: {
-    fontSize: 12,
-    color: '#8e8e8e',
-  },
+  privacyTextContainer: { marginLeft: 10, flex: 1 },
+  privacyTitle: { fontSize: 14, fontWeight: '600', color: '#222' },
+  privacyDescription: { fontSize: 12, color: '#777', marginTop: 1 },
   manageButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginTop: 12,
+    marginTop: 4,
     padding: 12,
     backgroundColor: '#fff',
-    borderRadius: 6,
+    borderRadius: 8,
     borderWidth: 1,
-    borderColor: '#dbdbdb',
+    borderColor: '#0095f6',
   },
-  manageButtonText: {
-    flex: 1,
-    marginLeft: 8,
-    fontSize: 14,
-    color: '#000',
-  },
+  manageButtonText: { flex: 1, marginLeft: 8, fontSize: 14, fontWeight: '600', color: '#111' },
 });

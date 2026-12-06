@@ -23,6 +23,16 @@ export interface SalonService {
   isActive: boolean;
 }
 
+export interface BusinessScheduleDay {
+  dayOfWeek: number;
+  isOpen: boolean;
+  openTime: string;
+  closeTime: string;
+  breakStart?: string | null;
+  breakEnd?: string | null;
+  slotIntervalMinutes?: number;
+}
+
 export type AppointmentStatus = 'pending' | 'confirmed' | 'completed' | 'cancelled' | 'no_show';
 
 export interface AppointmentRecord {
@@ -110,8 +120,34 @@ export const appointmentService = {
     return data;
   },
 
+  updateService: async (
+    serviceId: string,
+    payload: Partial<{
+      name: string;
+      description: string;
+      durationMinutes: number;
+      price: number;
+      isActive: boolean;
+    }>,
+  ) => {
+    const { data } = await api.patch<SalonService>(`/appointments/services/${serviceId}`, payload);
+    return data;
+  },
+
   deleteService: async (serviceId: string) => {
     const { data } = await api.delete(`/appointments/services/${serviceId}`);
+    return data;
+  },
+
+  getBusinessSchedule: async (businessId: string) => {
+    const { data } = await api.get<BusinessScheduleDay[]>(
+      `/appointments/businesses/${businessId}/schedule`,
+    );
+    return data;
+  },
+
+  upsertSchedule: async (days: BusinessScheduleDay[]) => {
+    const { data } = await api.put<BusinessScheduleDay[]>('/appointments/schedule', { days });
     return data;
   },
 

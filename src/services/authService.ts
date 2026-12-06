@@ -36,8 +36,30 @@ export const authService = {
     return data;
   },
 
-  register: async (email: string, password: string, fullName: string) => {
-    const { data } = await api.post('/auth/register', { email, password, fullName });
+  getOrCreateDeviceFingerprint: (): string => {
+    let fp = Storage.getString('device_fingerprint');
+    if (!fp) {
+      const rand = () => Math.random().toString(36).slice(2, 10);
+      fp = `dev-${Date.now().toString(36)}-${rand()}-${rand()}`;
+      Storage.setString('device_fingerprint', fp);
+    }
+    return fp;
+  },
+
+  register: async (
+    email: string,
+    password: string,
+    fullName: string,
+    options?: { referralCode?: string; deviceId?: string },
+  ) => {
+    const payload: Record<string, string> = { email, password, fullName };
+    const cleanRef = options?.referralCode?.trim().toUpperCase();
+    if (cleanRef) {
+      payload.referralCode = cleanRef;
+    }
+    payload.deviceId = options?.deviceId || authService.getOrCreateDeviceFingerprint();
+
+    const { data } = await api.post('/auth/register', payload);
     persistAuthSession(data);
     return data;
   },
@@ -83,10 +105,19 @@ export const authService = {
   },
 
   logout: () => {
+    const token = Storage.getString('token');
+    if (token) {
+      // Sunucu tarafında refresh token ve aktif access token sürümünü anında iptal et
+      refreshApi
+        .post('/auth/logout', {}, { headers: { Authorization: `Bearer ${token}` } })
+        .catch(() => {});
+    }
     Storage.delete('token');
     Storage.delete('refreshToken');
     Storage.delete('user');
-    console.log('🚪 Logout yapıldı, storage temizlendi');
+    if (__DEV__) {
+      console.log('🚪 Logout yapıldı, oturum iptal edildi');
+    }
   },
 
   getCurrentUser: () => {

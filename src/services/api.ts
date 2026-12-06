@@ -115,8 +115,14 @@ api.interceptors.response.use(
 
       // 401 Unauthorized hatası - token geçersiz veya süresi dolmuş
       if (status === 401 && originalRequest && !originalRequest._retry) {
+        const reqUrl = originalRequest.url || '';
+        // Login / Register uçlarında 401 gerçek kimlik doğrulama hatasıdır; refresh/logout döngüsüne sokma
+        if (reqUrl.includes('/auth/login') || reqUrl.includes('/auth/register')) {
+          return Promise.reject(error);
+        }
+
         // Refresh token endpoint'ine yapılan isteklerde döngü oluşmasını engelle
-        if (originalRequest.url?.includes('/auth/refresh')) {
+        if (reqUrl.includes('/auth/refresh')) {
           console.log('🔒 Refresh token geçersiz, logout yapılıyor...');
           authService.logout();
           reset(0, [{ name: 'Login' }]);

@@ -1,5 +1,5 @@
 import api from './api';
-import { Post } from '../types';
+import { Post, PostVisibility } from '../types';
 
 export const postService = {
   getFeed: async (page = 1, limit = 20, city?: string): Promise<{ posts: Post[]; pagination: any }> => {
@@ -24,28 +24,59 @@ export const postService = {
     return data.posts ? data : { posts: data, pagination: { page, limit, hasMore: false } };
   },
 
-  createPost: async (image?: string, caption?: string, isPrivate?: boolean, hiddenFromFollowers?: string[], video?: string) => {
-    // Video yerel dosya ise (http/data değilse) Multipart request gönder
-    if (video && !video.startsWith('http') && !video.startsWith('data:')) {
+  createPost: async (
+    image?: string,
+    caption?: string,
+    isPrivate?: boolean,
+    hiddenFromFollowers?: string[],
+    video?: string,
+    visibility?: PostVisibility,
+    allowedUsers?: string[],
+    imageMime?: string,
+  ) => {
+    const resolvedVisibility: PostVisibility =
+      visibility ||
+      (allowedUsers && allowedUsers.length > 0
+        ? 'selected_users'
+        : isPrivate
+        ? hiddenFromFollowers && hiddenFromFollowers.length > 0
+          ? 'excluded_followers'
+          : 'followers'
+        : 'public');
+
+    // Yerel fotoğraf veya video dosyası varsa multipart olarak yükle (base64 kullanma)
+    const isLocalVideo = Boolean(video && !video.startsWith('http') && !video.startsWith('data:'));
+    const isLocalImage = Boolean(image && !image.startsWith('http') && !image.startsWith('data:') && !image.startsWith('/uploads/'));
+
+    if (isLocalVideo || isLocalImage) {
       const formData = new FormData();
 
-      if (image) formData.append('image', image);
       if (caption) formData.append('caption', caption);
-      formData.append('isPrivate', String(isPrivate || false));
+      formData.append('isPrivate', String(resolvedVisibility !== 'public'));
+      formData.append('visibility', resolvedVisibility);
 
-      // hiddenFromFollowers array olduğu için stringify etmemiz gerekebilir
-      // veya her bir item için append yapabiliriz. Backend'e bağlı.
-      // Şimdilik stringify edip gönderiyoruz (Backend'de parse edilecek veya array olarak handle edilecek)
-      // Ancak basitlik için loop ile ekleyelim:
       if (hiddenFromFollowers && hiddenFromFollowers.length > 0) {
-        hiddenFromFollowers.forEach((id) => formData.append('hiddenFromFollowers[]', id));
+        formData.append('hiddenFromFollowers', JSON.stringify(hiddenFromFollowers));
+      }
+      if (allowedUsers && allowedUsers.length > 0) {
+        formData.append('allowedUsers', JSON.stringify(allowedUsers));
       }
 
-      formData.append('file', {
-        uri: video,
-        type: 'video/mp4',
-        name: 'video.mp4',
-      });
+      if (isLocalVideo && video) {
+        formData.append('file', {
+          uri: video,
+          type: 'video/mp4',
+          name: 'video.mp4',
+        } as any);
+      } else if (isLocalImage && image) {
+        const mime = imageMime || 'image/jpeg';
+        const ext = mime.includes('png') ? 'png' : mime.includes('webp') ? 'webp' : 'jpg';
+        formData.append('file', {
+          uri: image,
+          type: mime,
+          name: `photo.${ext}`,
+        } as any);
+      }
 
       const { data } = await api.post('/posts', formData, {
         headers: { 'Content-Type': 'multipart/form-data' },
@@ -53,17 +84,16 @@ export const postService = {
       return data;
     }
 
-    // Normal JSON request (Eski yöntem - video yoksa veya remote URL ise)
-    else {
-      const { data } = await api.post('/posts', {
-        image,
-        video,
-        caption,
-        isPrivate: isPrivate || false,
-        hiddenFromFollowers: hiddenFromFollowers || [],
-      });
-      return data;
-    }
+    const { data } = await api.post('/posts', {
+      image,
+      video,
+      caption,
+      isPrivate: resolvedVisibility !== 'public',
+      visibility: resolvedVisibility,
+      allowedUsers: allowedUsers || [],
+      hiddenFromFollowers: hiddenFromFollowers || [],
+    });
+    return data;
   },
 
   likePost: async (postId: string) => {
@@ -136,7 +166,16 @@ export const postService = {
     return data;
   },
 
-  updateVisibility: async (postId: string, payload: { isPrivate?: boolean; isHidden?: boolean; hiddenFromFollowers?: string[] }) => {
+  updateVisibility: async (
+    postId: string,
+    payload: {
+      isPrivate?: boolean;
+      isHidden?: boolean;
+      visibility?: PostVisibility;
+      allowedUsers?: string[];
+      hiddenFromFollowers?: string[];
+    },
+  ) => {
     const { data } = await api.put(`/posts/${postId}/visibility`, payload);
     return data;
   },

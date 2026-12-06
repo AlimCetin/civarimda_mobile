@@ -11,6 +11,7 @@ import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/Ionicons';
 import { notificationService } from '../services/notificationService';
 import { Notification } from '../types';
+import { getFullMediaUrl } from '../utils/media';
 
 export const NotificationsScreen: React.FC = () => {
   const navigation = useNavigation<any>();
@@ -47,6 +48,8 @@ export const NotificationsScreen: React.FC = () => {
         return 'person-add-outline';
       case 'message':
         return 'mail-outline';
+      case 'appointment':
+        return 'calendar-outline';
       default:
         return 'notifications-outline';
     }
@@ -126,6 +129,10 @@ export const NotificationsScreen: React.FC = () => {
         }
         break;
 
+      case 'appointment':
+        navigation.navigate('Appointments');
+        break;
+
       default:
         console.log('⚠️ Bilinmeyen bildirim tipi:', notification.type);
     }
@@ -146,7 +153,7 @@ export const NotificationsScreen: React.FC = () => {
         activeOpacity={0.7}>
         <Image
           source={{
-            uri: fromUser.avatar || 'https://via.placeholder.com/50',
+            uri: getFullMediaUrl(fromUser.avatar || '') || 'https://via.placeholder.com/50',
           }}
           style={styles.avatar}
         />
@@ -172,6 +179,7 @@ export const NotificationsScreen: React.FC = () => {
                 {item.type === 'comment' && 'gönderine yorum yaptı'}
                 {item.type === 'follow' && 'seni takip etmeye başladı'}
                 {item.type === 'message' && 'sana mesaj gönderdi'}
+                {item.type === 'appointment' && 'randevu işlemi gerçekleştirdi'}
               </>
             )}
           </Text>

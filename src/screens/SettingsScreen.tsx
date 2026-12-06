@@ -124,6 +124,17 @@ export const SettingsScreen: React.FC = () => {
             </View>
             <Icon name="chevron-forward-outline" size={22} color="#757575" />
           </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.settingItem}
+            onPress={() => navigation.navigate('BusinessSetup')}
+          >
+            <View style={styles.settingLeft}>
+              <Icon name="storefront-outline" size={24} color="#0095f6" />
+              <Text style={styles.settingText}>İşletme Profili (Esnaf Hesabı)</Text>
+            </View>
+            <Icon name="chevron-forward-outline" size={22} color="#757575" />
+          </TouchableOpacity>
         </View>
 
         <View style={styles.section}>

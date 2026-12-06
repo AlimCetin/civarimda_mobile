@@ -19,20 +19,9 @@ import { useToast } from '../context/ToastContext';
 import { confessionService } from '../services/confessionService';
 import { User, Post, Confession } from '../types';
 import Video from 'react-native-video';
-import { SOCKET_URL } from '../constants/config';
+import { getFullMediaUrl } from '../utils/media';
 
-// Video URL'ini çözümle (relative path ise full URL yap)
-const getVideoUrl = (url: string) => {
-  if (!url) return '';
-  if (url.startsWith('http') || url.startsWith('file:') || url.startsWith('content:') || url.startsWith('data:')) {
-    return url;
-  }
-  // Relative path ise base URL ekle
-  if (url.startsWith('/')) {
-    return `${SOCKET_URL}${url}`;
-  }
-  return url;
-};
+const getVideoUrl = (url: string) => getFullMediaUrl(url || '');
 
 export const ProfileScreen: React.FC = () => {
   const navigation = useNavigation<any>();
@@ -43,6 +32,7 @@ export const ProfileScreen: React.FC = () => {
   const [confessions, setConfessions] = useState<Confession[]>([]);
   const [isOwnProfile, setIsOwnProfile] = useState(false);
   const [activeTab, setActiveTab] = useState<'posts' | 'confessions'>('posts');
+  const [profileError, setProfileError] = useState<string | null>(null);
 
   // Screen focus olduğunda veya params değiştiğinde çalışır
   useFocusEffect(
@@ -61,6 +51,7 @@ export const ProfileScreen: React.FC = () => {
 
   const loadProfile = async (userId: string) => {
     try {
+      setProfileError(null);
       // Mevcut kullanıcıyı al
       const currentUser = authService.getCurrentUser() as any;
       const currentUserId = currentUser?.id;
@@ -122,8 +113,16 @@ export const ProfileScreen: React.FC = () => {
           console.error('İtiraflar yüklenemedi:', err);
         }
       }
-    } catch (error) {
+    } catch (error: any) {
       console.error('Profil yüklenemedi:', error);
+      const status = error?.response?.status;
+      if (status === 403) {
+        setProfileError('Bu profile erişim engellenmiş.');
+      } else if (status === 404) {
+        setProfileError('Kullanıcı bulunamadı.');
+      } else {
+        setProfileError('Profil yüklenirken bir sorun oluştu.');
+      }
     }
   };
 
@@ -163,9 +162,25 @@ export const ProfileScreen: React.FC = () => {
     navigation.navigate('Settings');
   };
 
+  if (profileError) {
+    return (
+      <SafeAreaView style={[styles.container, { justifyContent: 'center', alignItems: 'center', padding: 24 }]}>
+        <Icon name="lock-closed-outline" size={48} color="#8e8e8e" />
+        <Text style={{ fontSize: 16, fontWeight: '600', color: '#333', marginTop: 12, textAlign: 'center' }}>
+          {profileError}
+        </Text>
+        <TouchableOpacity
+          style={{ marginTop: 16, paddingHorizontal: 20, paddingVertical: 10, backgroundColor: '#0095f6', borderRadius: 8 }}
+          onPress={() => navigation.goBack()}>
+          <Text style={{ color: '#fff', fontWeight: '600' }}>Geri Dön</Text>
+        </TouchableOpacity>
+      </SafeAreaView>
+    );
+  }
+
   if (!user) {
     return (
-      <View style={styles.container}>
+      <View style={[styles.container, { justifyContent: 'center', alignItems: 'center' }]}>
         <Text>Yükleniyor...</Text>
       </View>
     );
@@ -278,6 +293,13 @@ export const ProfileScreen: React.FC = () => {
               onPress={() => navigation.navigate('Chat', { receiverId: user.id })}>
               <Text style={[styles.buttonText, { color: '#000' }]}>Mesaj</Text>
             </TouchableOpacity>
+            {user.isBusiness && (
+              <TouchableOpacity
+                style={[styles.button, { backgroundColor: '#10b981' }]}
+                onPress={() => navigation.navigate('Appointments', { businessId: user.id })}>
+                <Text style={styles.buttonText}>Randevu</Text>
+              </TouchableOpacity>
+            )}
             <TouchableOpacity
               style={styles.moreButton}
               onPress={() => {
@@ -324,7 +346,7 @@ export const ProfileScreen: React.FC = () => {
           </View>
         </View>
       ) : (
-        <Image source={{ uri: item.image || '' }} style={styles.thumbImage} />
+        <Image source={{ uri: getFullMediaUrl(item.image || '') }} style={styles.thumbImage} />
       )}
     </TouchableOpacity>
   );

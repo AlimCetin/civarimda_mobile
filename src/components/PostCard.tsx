@@ -52,6 +52,7 @@ export const PostCard: React.FC<Props> = ({
   }, [isVisible, isFocused]);
 
   const videoUrl = getFullMediaUrl(typeof post.video === 'string' ? post.video : '');
+  const imageUrl = getFullMediaUrl(typeof post.image === 'string' ? post.image : '');
 
   const handleBlockUser = async () => {
     Alert.alert(
@@ -137,8 +138,8 @@ export const PostCard: React.FC<Props> = ({
             </View>
           )}
         </TouchableOpacity>
-      ) : post.image ? (
-        <Image source={{ uri: post.image }} style={styles.image} />
+      ) : imageUrl ? (
+        <Image source={{ uri: imageUrl }} style={styles.image} />
       ) : null}
 
       <View style={styles.actions}>

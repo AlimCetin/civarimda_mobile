@@ -3,8 +3,8 @@ import {
     View,
     Text,
     FlatList,
+    ScrollView,
     StyleSheet,
-    ActivityIndicator,
     TouchableOpacity,
     RefreshControl,
 } from 'react-native';
@@ -16,6 +16,16 @@ import { SkeletonCard } from '../components/SkeletonCard';
 import { useLanguage } from '../context/LanguageContext';
 import Icon from 'react-native-vector-icons/Ionicons';
 
+const CATEGORIES = [
+    'Tümü',
+    'Doğa & Park',
+    'Tarih & Kültür',
+    'Yeme & İçme',
+    'Müze & Sanat',
+    'Alışveriş & Çarşı',
+    'Eğlence & Etkinlik',
+];
+
 export const TourismScreen = () => {
     const { t } = useLanguage();
     const [loading, setLoading] = useState(true);
@@ -24,8 +34,27 @@ export const TourismScreen = () => {
     const [city, setCity] = useState('');
     const [coords, setCoords] = useState<{ latitude: number; longitude: number } | null>(null);
     const [radius, setRadius] = useState<number | null>(() => locationService.getSelectedRadius());
+    const [selectedCategory, setSelectedCategory] = useState('Tümü');
+    const [affordableOnly, setAffordableOnly] = useState(false);
+    const [hiddenGemOnly, setHiddenGemOnly] = useState(false);
+    const [sortByRating, setSortByRating] = useState(false);
 
-    const loadData = useCallback(async (currentRadius: number | null = radius, isRefresh = false) => {
+    const loadData = useCallback(async (
+        overrides?: {
+            radius?: number | null;
+            category?: string;
+            affordable?: boolean;
+            hiddenGem?: boolean;
+            byRating?: boolean;
+        },
+        isRefresh = false,
+    ) => {
+        const effRadius = overrides?.radius !== undefined ? overrides.radius : radius;
+        const effCategory = overrides?.category !== undefined ? overrides.category : selectedCategory;
+        const effAffordable = overrides?.affordable !== undefined ? overrides.affordable : affordableOnly;
+        const effHiddenGem = overrides?.hiddenGem !== undefined ? overrides.hiddenGem : hiddenGemOnly;
+        const effByRating = overrides?.byRating !== undefined ? overrides.byRating : sortByRating;
+
         try {
             if (isRefresh) {
                 setRefreshing(true);
@@ -33,7 +62,6 @@ export const TourismScreen = () => {
                 setLoading(true);
             }
 
-            // Anlık koordinatları ve şehir bilgisini paralel/sırayla al
             const [currentCoords, detectedCity] = await Promise.all([
                 locationService.getCurrentCoords(),
                 locationService.getCurrentCity(),
@@ -44,9 +72,13 @@ export const TourismScreen = () => {
 
             const data = await placeService.getPlaces({
                 city: detectedCity,
+                category: effCategory !== 'Tümü' ? effCategory : undefined,
                 lat: currentCoords?.latitude,
                 lng: currentCoords?.longitude,
-                radius: currentRadius,
+                radius: effRadius,
+                priceLevel: effAffordable ? 'affordable' : undefined,
+                hiddenGemOnly: effHiddenGem || undefined,
+                sortBy: effByRating ? 'rating' : 'distance',
             });
 
             setPlaces(data || []);
@@ -56,15 +88,38 @@ export const TourismScreen = () => {
             setLoading(false);
             setRefreshing(false);
         }
-    }, [radius]);
+    }, [radius, selectedCategory, affordableOnly, hiddenGemOnly, sortByRating]);
 
     useEffect(() => {
-        loadData(radius);
+        loadData();
     }, []);
 
     const handleRadiusChange = (newRadius: number | null) => {
         setRadius(newRadius);
-        loadData(newRadius);
+        loadData({ radius: newRadius });
+    };
+
+    const handleCategorySelect = (cat: string) => {
+        setSelectedCategory(cat);
+        loadData({ category: cat });
+    };
+
+    const handleToggleAffordable = () => {
+        const next = !affordableOnly;
+        setAffordableOnly(next);
+        loadData({ affordable: next });
+    };
+
+    const handleToggleHiddenGem = () => {
+        const next = !hiddenGemOnly;
+        setHiddenGemOnly(next);
+        loadData({ hiddenGem: next });
+    };
+
+    const handleToggleSortRating = () => {
+        const next = !sortByRating;
+        setSortByRating(next);
+        loadData({ byRating: next });
     };
 
     const handleIncreaseRadius = () => {
@@ -92,7 +147,7 @@ export const TourismScreen = () => {
                     ) : null}
                 </View>
                 <TouchableOpacity
-                    onPress={() => loadData(radius, true)}
+                    onPress={() => loadData(undefined, true)}
                     style={styles.refreshButton}
                     hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                 >
@@ -105,6 +160,60 @@ export const TourismScreen = () => {
                 selectedRadius={radius}
                 onRadiusChange={handleRadiusChange}
             />
+
+            {/* Kategori ve Bütçe / Gizli Yerler Filtreleri */}
+            <View style={styles.filtersWrap}>
+                <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    contentContainerStyle={styles.chipRow}
+                >
+                    {CATEGORIES.map((cat) => (
+                        <TouchableOpacity
+                            key={cat}
+                            style={[styles.catChip, selectedCategory === cat && styles.catChipActive]}
+                            onPress={() => handleCategorySelect(cat)}
+                        >
+                            <Text style={[styles.catChipText, selectedCategory === cat && styles.catChipTextActive]}>
+                                {cat}
+                            </Text>
+                        </TouchableOpacity>
+                    ))}
+                </ScrollView>
+                <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    contentContainerStyle={[styles.chipRow, { paddingTop: 0 }]}
+                >
+                    <TouchableOpacity
+                        style={[styles.toggleChip, affordableOnly && styles.toggleChipActive]}
+                        onPress={handleToggleAffordable}
+                    >
+                        <Icon name="wallet-outline" size={13} color={affordableOnly ? '#fff' : '#0369A1'} />
+                        <Text style={[styles.toggleChipText, affordableOnly && styles.toggleChipTextActive]}>
+                            Ücretsiz / Ekonomik
+                        </Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                        style={[styles.toggleChip, hiddenGemOnly && styles.toggleChipPurple]}
+                        onPress={handleToggleHiddenGem}
+                    >
+                        <Icon name="sparkles-outline" size={13} color={hiddenGemOnly ? '#fff' : '#7C3AED'} />
+                        <Text style={[styles.toggleChipText, hiddenGemOnly && styles.toggleChipTextActive]}>
+                            Gizli / Bilinmeyen Yerler
+                        </Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                        style={[styles.toggleChip, sortByRating && styles.toggleChipAmber]}
+                        onPress={handleToggleSortRating}
+                    >
+                        <Icon name="star-outline" size={13} color={sortByRating ? '#fff' : '#B45309'} />
+                        <Text style={[styles.toggleChipText, sortByRating && styles.toggleChipTextActive]}>
+                            En Yüksek Puanlı
+                        </Text>
+                    </TouchableOpacity>
+                </ScrollView>
+            </View>
 
             {loading ? (
                 <View style={styles.skeletonContainer}>
@@ -121,7 +230,7 @@ export const TourismScreen = () => {
                     refreshControl={
                         <RefreshControl
                             refreshing={refreshing}
-                            onRefresh={() => loadData(radius, true)}
+                            onRefresh={() => loadData(undefined, true)}
                             colors={['#007AFF']}
                         />
                     }
@@ -278,6 +387,64 @@ const styles = StyleSheet.create({
         color: '#374151',
         fontSize: 13,
         fontWeight: '600',
+    },
+    filtersWrap: {
+        backgroundColor: '#FFFFFF',
+        borderBottomWidth: 1,
+        borderBottomColor: '#E5E7EB',
+    },
+    chipRow: {
+        paddingHorizontal: 12,
+        paddingVertical: 8,
+        gap: 8,
+    },
+    catChip: {
+        paddingHorizontal: 12,
+        paddingVertical: 6,
+        borderRadius: 16,
+        backgroundColor: '#F3F4F6',
+    },
+    catChipActive: {
+        backgroundColor: '#111827',
+    },
+    catChipText: {
+        fontSize: 12,
+        fontWeight: '600',
+        color: '#374151',
+    },
+    catChipTextActive: {
+        color: '#FFFFFF',
+    },
+    toggleChip: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 4,
+        paddingHorizontal: 10,
+        paddingVertical: 5,
+        borderRadius: 14,
+        borderWidth: 1,
+        borderColor: '#E5E7EB',
+        backgroundColor: '#F9FAFB',
+    },
+    toggleChipActive: {
+        backgroundColor: '#0284C7',
+        borderColor: '#0284C7',
+    },
+    toggleChipPurple: {
+        backgroundColor: '#7C3AED',
+        borderColor: '#7C3AED',
+    },
+    toggleChipAmber: {
+        backgroundColor: '#D97706',
+        borderColor: '#D97706',
+    },
+    toggleChipText: {
+        fontSize: 11,
+        fontWeight: '700',
+        color: '#374151',
+    },
+    toggleChipTextActive: {
+        color: '#FFFFFF',
     },
 });
 

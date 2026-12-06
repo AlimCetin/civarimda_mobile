@@ -38,6 +38,16 @@ export const campaignService = {
         return response.data;
     },
 
+    async redeemCode(code: string) {
+        const response = await api.post('/campaigns/redeem', { code });
+        return response.data;
+    },
+
+    async getCampaignCodes(campaignId: string) {
+        const response = await api.get(`/campaigns/${campaignId}/codes`);
+        return response.data;
+    },
+
     async getMyCampaigns() {
         const response = await api.get('/campaigns/me');
         return response.data;

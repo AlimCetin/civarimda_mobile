@@ -9,6 +9,14 @@ import { userService } from '../services/userService';
 import { locationService } from '../services/locationService';
 import { useToast } from '../context/ToastContext';
 import { CustomActionSheet, ActionSheetOption } from './CustomActionSheet';
+import { getFullMediaUrl } from '../utils/media';
+
+const PRICE_LEVEL_LABELS: Record<string, { label: string; bg: string; color: string }> = {
+    free: { label: 'Ücretsiz', bg: '#DCFCE7', color: '#15803D' },
+    budget: { label: 'Ekonomik', bg: '#E0F2FE', color: '#0369A1' },
+    moderate: { label: 'Orta', bg: '#FEF3C7', color: '#B45309' },
+    expensive: { label: 'Yüksek', bg: '#FEE2E2', color: '#B91C1C' },
+};
 
 export const PlaceCard = ({ item, hideOptions = false }: { item: any, hideOptions?: boolean }) => {
     const navigation = useNavigation<any>();
@@ -16,6 +24,26 @@ export const PlaceCard = ({ item, hideOptions = false }: { item: any, hideOption
     const [isActionSheetVisible, setIsActionSheetVisible] = useState(false);
     const [isLiked, setIsLiked] = useState(item.isLiked || false);
     const [likeCount, setLikeCount] = useState(item.likeCount || 0);
+    const [avgRating, setAvgRating] = useState<number>(Number(item.averageRating || 0));
+    const [ratingCount, setRatingCount] = useState<number>(Number(item.ratingCount || 0));
+    const [myRating, setMyRating] = useState<number>(Number(item.userRating || 0));
+    const [ratingBusy, setRatingBusy] = useState(false);
+
+    const handleRate = async (stars: number) => {
+        if (ratingBusy) return;
+        setRatingBusy(true);
+        try {
+            const res = await placeService.ratePlace(item.id, stars);
+            setAvgRating(res.averageRating);
+            setRatingCount(res.ratingCount);
+            setMyRating(res.userRating);
+            showToast(`${stars} yıldız puanınız kaydedildi.`, 'success');
+        } catch (err: any) {
+            showToast(err?.response?.data?.message || 'Puanlama için giriş yapmalısınız.', 'error');
+        } finally {
+            setRatingBusy(false);
+        }
+    };
 
     const handleMapPress = () => {
         const lat = Number(item.latitude);
@@ -142,6 +170,12 @@ export const PlaceCard = ({ item, hideOptions = false }: { item: any, hideOption
                     <Text style={styles.categoryName}>
                         {(item.category || 'TURİZM').toUpperCase()}
                     </Text>
+                    {item.isHiddenGem ? (
+                        <View style={styles.hiddenGemBadge}>
+                            <Icon name="sparkles" size={11} color="#7C3AED" />
+                            <Text style={styles.hiddenGemText}>Gizli Keşif</Text>
+                        </View>
+                    ) : null}
                     {item.distance !== undefined && item.distance !== null ? (
                         <View style={styles.distanceBadge}>
                             <Icon name="navigate" size={11} color="#007AFF" />
@@ -160,7 +194,7 @@ export const PlaceCard = ({ item, hideOptions = false }: { item: any, hideOption
             </View>
 
             {item.imageUrl ? (
-                <Image source={{ uri: item.imageUrl }} style={styles.image} />
+                <Image source={{ uri: getFullMediaUrl(item.imageUrl) }} style={styles.image} />
             ) : null}
 
             <View style={styles.actions}>
@@ -181,6 +215,12 @@ export const PlaceCard = ({ item, hideOptions = false }: { item: any, hideOption
                     <TouchableOpacity onPress={handleMapPress}>
                         <Icon name="navigate-outline" size={27} color="#424242" />
                     </TouchableOpacity>
+                </View>
+                <View style={styles.ratingSummary}>
+                    <Icon name="star" size={16} color="#F59E0B" />
+                    <Text style={styles.ratingSummaryText}>
+                        {ratingCount > 0 ? `${avgRating.toFixed(1)} (${ratingCount})` : 'Puanla'}
+                    </Text>
                 </View>
             </View>
 
@@ -210,6 +250,31 @@ export const PlaceCard = ({ item, hideOptions = false }: { item: any, hideOption
                 <View style={styles.infoRow}>
                     <Icon name="pricetag-outline" size={13} color="#999" />
                     <Text style={styles.infoText}>{item.entryFee || 'Ücretsiz'}</Text>
+                    {item.priceLevel && PRICE_LEVEL_LABELS[item.priceLevel] ? (
+                        <View style={[styles.pricePill, { backgroundColor: PRICE_LEVEL_LABELS[item.priceLevel].bg }]}>
+                            <Text style={[styles.pricePillText, { color: PRICE_LEVEL_LABELS[item.priceLevel].color }]}>
+                                {PRICE_LEVEL_LABELS[item.priceLevel].label}
+                            </Text>
+                        </View>
+                    ) : null}
+                </View>
+
+                <View style={styles.starBar}>
+                    <Text style={styles.starPrompt}>Puanın:</Text>
+                    {[1, 2, 3, 4, 5].map((star) => (
+                        <TouchableOpacity
+                            key={star}
+                            onPress={() => handleRate(star)}
+                            disabled={ratingBusy}
+                            hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
+                        >
+                            <Icon
+                                name={star <= myRating ? 'star' : 'star-outline'}
+                                size={18}
+                                color={star <= myRating ? '#F59E0B' : '#9CA3AF'}
+                            />
+                        </TouchableOpacity>
+                    ))}
                 </View>
 
                 <TouchableOpacity onPress={() => navigation.navigate('ItemComments', {
@@ -318,5 +383,51 @@ const styles = StyleSheet.create({
         color: '#8e8e8e',
         marginTop: 4,
         fontSize: 14,
+    },
+    hiddenGemBadge: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: '#F3E8FF',
+        paddingHorizontal: 7,
+        paddingVertical: 2,
+        borderRadius: 12,
+        marginLeft: 6,
+    },
+    hiddenGemText: {
+        fontSize: 10,
+        fontWeight: '700',
+        color: '#7C3AED',
+        marginLeft: 3,
+    },
+    ratingSummary: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 4,
+    },
+    ratingSummaryText: {
+        fontSize: 13,
+        fontWeight: '700',
+        color: '#374151',
+    },
+    pricePill: {
+        paddingHorizontal: 8,
+        paddingVertical: 2,
+        borderRadius: 10,
+    },
+    pricePillText: {
+        fontSize: 11,
+        fontWeight: '700',
+    },
+    starBar: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+        marginTop: 4,
+        marginBottom: 4,
+    },
+    starPrompt: {
+        fontSize: 12,
+        color: '#6B7280',
+        marginRight: 2,
     },
 });

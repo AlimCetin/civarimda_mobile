@@ -42,16 +42,25 @@ import { FeedbackScreen } from '../screens/FeedbackScreen';
 import { NewsScreen } from '../screens/NewsScreen';
 import { BusinessSetupScreen } from '../screens/BusinessSetupScreen';
 import { BusinessAdsScreen } from '../screens/BusinessAdsScreen';
+import { BusinessQrScreen } from '../screens/BusinessQrScreen';
 import { AppointmentsScreen } from '../screens/AppointmentsScreen';
 import { navigationRef } from './navigationRef';
 
 const linking = {
-  prefixes: ['civarimda://', 'https://civarimda.com'],
+  prefixes: [
+    'civarimda://',
+    'https://civarimda.com.tr',
+    'https://www.civarimda.com.tr',
+    'https://civarimda.com',
+  ],
   config: {
     screens: {
       MainTabs: '',
+      Register: 'r/:ref',
       Campaigns: 'campaigns',
       Tourism: 'places',
+      BusinessAds: 'business-ads',
+      BusinessQr: 'business-qr',
       Feedback: 'feedback',
       PostDetail: 'posts/:id',
       Profile: 'profile/:userId',
@@ -128,6 +137,11 @@ export const AppNavigator: React.FC<AppNavigatorProps> = ({ initialRouteName = '
           name="BusinessAds"
           component={BusinessAdsScreen}
           options={{ title: 'İşletme Reklam Merkezi' }}
+        />
+        <Stack.Screen
+          name="BusinessQr"
+          component={BusinessQrScreen}
+          options={{ title: 'İşletme QR Kodu & Davet' }}
         />
         <Stack.Screen
           name="Appointments"

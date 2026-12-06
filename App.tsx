@@ -24,6 +24,7 @@ import { ToastProvider, useToast } from './src/context/ToastContext';
 import { NotificationsProvider } from './src/context/NotificationsContext';
 import api from './src/services/api';
 import { updateService, UpdateInfo } from './src/services/updateService';
+import { otaService } from './src/services/otaService';
 import { fetchAndApplyRemoteConfig } from './src/services/remoteConfigService';
 import { ErrorBoundary } from './src/components/ErrorBoundary';
 import { UpdateModal } from './src/components/UpdateModal';
@@ -67,7 +68,12 @@ function AppContent({
 
         if (isHealthy) {
           console.log('✅ [Civarımda] Sunucu aktif ve yanıt veriyor');
+          // 1) Self-hosted OTA güncellemesi varsa mağazaya gitmeden indir ve doğrula
           setTimeout(async () => {
+            const otaRes = await otaService.checkAndApplyOtaUpdate();
+            if (otaRes.applied) return;
+
+            // 2) OTA yoksa zorunlu/mağaza sürüm kontrolünü yap
             const info = await updateService.checkForUpdate();
             if (info?.updateRequired && (info.forceUpdate || updateService.shouldCheckUpdate())) {
               setUpdateInfo(info);
@@ -146,6 +152,8 @@ function App() {
 
   useEffect(() => {
     let isMounted = true;
+    // Yeni OTA bundle başarıyla ayağa kalktıysa Boot-Guard onayını ver (çökme rollback korumasını sıfırla)
+    otaService.markBundleReady();
     checkAuth();
 
     // Splash sırasında (en fazla 2 sn) uzak API yapılandırmasını kontrol et, en az 600ms splash göster

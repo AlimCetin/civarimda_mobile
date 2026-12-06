@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -11,6 +11,7 @@ import {
 import { useNavigation } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/Ionicons';
 import api from '../services/api';
+import { adService } from '../services/adService';
 import { authService } from '../services/authService';
 import { useToast } from '../context/ToastContext';
 
@@ -25,6 +26,20 @@ export const BusinessSetupScreen: React.FC = () => {
   const [businessCity, setBusinessCity] = useState(currentUser?.businessCity || '');
   const [businessAddress, setBusinessAddress] = useState(currentUser?.businessAddress || '');
   const [saving, setSaving] = useState(false);
+  const [freePolicy, setFreePolicy] = useState({
+    durationDays: 7,
+    maxImpressions: 500,
+    limitPerBusiness: 1,
+  });
+
+  useEffect(() => {
+    adService
+      .getFreeTierPolicy()
+      .then((policy) => {
+        if (policy) setFreePolicy(policy);
+      })
+      .catch(() => {});
+  }, []);
 
   const handleSave = async () => {
     if (!businessName.trim() || !businessCategory.trim() || !businessPhone.trim() || !businessCity.trim()) {
@@ -45,9 +60,9 @@ export const BusinessSetupScreen: React.FC = () => {
       authService.setCurrentUser({ ...(currentUser || {}), ...data });
       showToast('İşletme profiliniz başarıyla oluşturuldu!', 'success');
       navigation.replace('BusinessAds');
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'İşletme bilgileri kaydedilemedi.';
-      showToast(msg, 'error');
+    } catch (err: any) {
+      const msg = err?.response?.data?.message || (err instanceof Error ? err.message : 'İşletme bilgileri kaydedilemedi.');
+      showToast(Array.isArray(msg) ? msg[0] : msg, 'error');
     } finally {
       setSaving(false);
     }
@@ -59,7 +74,7 @@ export const BusinessSetupScreen: React.FC = () => {
         <Icon name="storefront-outline" size={32} color="#0095f6" />
         <Text style={styles.heroTitle}>İşletme Profilinizi Tamamlayın</Text>
         <Text style={styles.heroSubtitle}>
-          Bölgenizdeki müşterilere ulaşmak, 1 haftalık (500 görüntülenme) ücretsiz reklam hakkınızı kullanmak ve indirim kodları yayınlamak için işletme bilgilerinizi girin.
+          Bölgenizdeki müşterilere ulaşmak, {freePolicy.limitPerBusiness} adet ücretsiz reklam hakkınızı ({freePolicy.durationDays} gün / {freePolicy.maxImpressions.toLocaleString('tr-TR')} görüntülenme) kullanmak ve indirim kodları yayınlamak için işletme bilgilerinizi girin.
         </Text>
       </View>
 
@@ -75,7 +90,7 @@ export const BusinessSetupScreen: React.FC = () => {
       <Text style={styles.label}>Kategori *</Text>
       <TextInput
         style={styles.input}
-        placeholder="Örn: Kafe & Restoran, Giyim, Market"
+        placeholder="Örn: Kafe & Restoran, Kuaför, Giyim, Market"
         value={businessCategory}
         onChangeText={setBusinessCategory}
         maxLength={100}
@@ -162,4 +177,3 @@ const styles = StyleSheet.create({
   disabledButton: { opacity: 0.6 },
   submitText: { color: '#fff', fontSize: 15, fontWeight: '700' },
 });
-

@@ -8,11 +8,14 @@ import {
   StyleSheet,
   ActivityIndicator,
   Modal,
+  Linking,
+  Alert,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/Ionicons';
 import { adService } from '../services/adService';
 import { authService } from '../services/authService';
+import { userService } from '../services/userService';
 import { useToast } from '../context/ToastContext';
 
 interface AdPackageItem {
@@ -39,17 +42,35 @@ interface BusinessAdItem {
   endDate: string;
 }
 
+interface FreePolicyState {
+  durationDays: number;
+  maxImpressions: number;
+  limitPerBusiness: number;
+  usedFreeAds: number;
+  remainingFreeAds: number;
+}
+
 export const BusinessAdsScreen: React.FC = () => {
   const navigation = useNavigation<any>();
   const { showToast } = useToast();
-  const currentUser = authService.getCurrentUser() as Record<string, any> | null;
 
+  const [currentUser, setCurrentUser] = useState<Record<string, any> | null>(
+    () => authService.getCurrentUser() as Record<string, any> | null,
+  );
   const [loading, setLoading] = useState(true);
   const [hasUsedFreeAd, setHasUsedFreeAd] = useState(false);
+  const [freePolicy, setFreePolicy] = useState<FreePolicyState>({
+    durationDays: 7,
+    maxImpressions: 500,
+    limitPerBusiness: 1,
+    usedFreeAds: 0,
+    remainingFreeAds: 1,
+  });
   const [availableCredits, setAvailableCredits] = useState(0);
   const [purchases, setPurchases] = useState<Array<{ id: string; packageId: string }>>([]);
   const [myAds, setMyAds] = useState<BusinessAdItem[]>([]);
   const [packages, setPackages] = useState<AdPackageItem[]>([]);
+  const [pendingPurchaseId, setPendingPurchaseId] = useState<string | null>(null);
 
   // Reklam yayınlama modalı
   const [modalVisible, setModalVisible] = useState(false);
@@ -64,18 +85,35 @@ export const BusinessAdsScreen: React.FC = () => {
   const [submitting, setSubmitting] = useState(false);
 
   const loadData = useCallback(async () => {
-    if (!currentUser?.isBusiness) {
-      navigation.replace('BusinessSetup');
-      return;
-    }
-
     setLoading(true);
     try {
+      const freshUser: any = await userService.getUser('me').catch(() => currentUser);
+      if (freshUser) {
+        setCurrentUser(freshUser);
+        authService.setCurrentUser(freshUser);
+        if (!city && freshUser.businessCity) setCity(freshUser.businessCity);
+      }
+
+      if (!freshUser?.isBusiness) {
+        navigation.replace('BusinessSetup');
+        return;
+      }
+
       const [myRes, pkgRes] = await Promise.all([
         adService.getMyBusinessAds(),
         adService.getPackages(),
       ]);
+
       setHasUsedFreeAd(!!myRes.hasUsedFreeAd);
+      if (myRes.freeTierPolicy) {
+        setFreePolicy({
+          durationDays: myRes.freeTierPolicy.durationDays ?? 7,
+          maxImpressions: myRes.freeTierPolicy.maxImpressions ?? 500,
+          limitPerBusiness: myRes.freeTierPolicy.limitPerBusiness ?? 1,
+          usedFreeAds: myRes.freeTierPolicy.usedFreeAds ?? (myRes.hasUsedFreeAd ? 1 : 0),
+          remainingFreeAds: myRes.freeTierPolicy.remainingFreeAds ?? (myRes.hasUsedFreeAd ? 0 : 1),
+        });
+      }
       setAvailableCredits(myRes.availableCredits || 0);
       setPurchases(myRes.purchases || []);
       setMyAds(myRes.ads || []);
@@ -85,7 +123,7 @@ export const BusinessAdsScreen: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, [currentUser?.isBusiness, navigation, showToast]);
+  }, [navigation, showToast]);
 
   useEffect(() => {
     loadData();
@@ -93,18 +131,75 @@ export const BusinessAdsScreen: React.FC = () => {
 
   const handlePurchase = async (pkg: AdPackageItem) => {
     try {
-      const res = await adService.purchasePackage(pkg.id);
-      showToast(`${pkg.name} paketi satın alındı! Şimdi reklamınızı yayınlayabilirsiniz.`, 'success');
-      await loadData();
-      if (res?.purchase?.id) {
-        setPublishMode('paid');
-        setSelectedPurchaseId(res.purchase.id);
-        setScope(pkg.scope);
-        setModalVisible(true);
+      const res = await adService.initiatePaymentCheckout(pkg.id);
+      const checkout = res?.checkout;
+      const purchaseId = res?.purchaseId;
+
+      if (checkout?.checkoutUrl) {
+        setPendingPurchaseId(purchaseId);
+        await Linking.openURL(checkout.checkoutUrl);
+        Alert.alert(
+          'Ödeme Sayfası Açıldı',
+          'İyzico ödeme işlemini tamamladıktan sonra "Ödemeyi Kontrol Et" butonuna basarak kredinizi aktif edebilirsiniz.',
+        );
+      } else if (checkout?.provider === 'mock' && purchaseId) {
+        Alert.alert(
+          'Test (Sandbox) Ödemesi',
+          `${pkg.name} (${Number(pkg.price).toLocaleString('tr-TR')} ${pkg.currency}) için test ödemesini onaylıyor musunuz?`,
+          [
+            { text: 'İptal', style: 'cancel' },
+            {
+              text: 'Test Ödemesini Onayla',
+              onPress: async () => {
+                try {
+                  await adService.completeSandboxCheckout(purchaseId);
+                  showToast(`${pkg.name} kredisi hesabınıza eklendi!`, 'success');
+                  await loadData();
+                  setPublishMode('paid');
+                  setSelectedPurchaseId(purchaseId);
+                  setScope(pkg.scope);
+                  setModalVisible(true);
+                } catch (err: any) {
+                  const msg = err?.response?.data?.message || 'Test ödemesi tamamlanamadı.';
+                  showToast(Array.isArray(msg) ? msg[0] : msg, 'error');
+                }
+              },
+            },
+          ],
+        );
+      } else {
+        showToast('Ödeme oturumu başlatılamadı.', 'error');
+      }
+    } catch (err: any) {
+      const msg = err?.response?.data?.message || 'Ödeme başlatılamadı.';
+      showToast(Array.isArray(msg) ? msg[0] : msg, 'error');
+    }
+  };
+
+  const handleCheckPendingPayment = async () => {
+    if (!pendingPurchaseId) return;
+    try {
+      const statusRes = await adService.getPurchaseStatus(pendingPurchaseId);
+      if (statusRes?.paymentStatus === 'paid') {
+        setPendingPurchaseId(null);
+        showToast('Ödemeniz onaylandı! Krediniz hesabınıza tanımlandı.', 'success');
+        await loadData();
+      } else {
+        showToast('Ödeme henüz onaylanmadı. İşlemi tamamladıysanız tekrar deneyin.', 'warning');
       }
     } catch {
-      showToast('Paket satın alınamadı.', 'error');
+      showToast('Ödeme durumu kontrol edilemedi.', 'error');
     }
+  };
+
+  const openPaidPublishModal = () => {
+    const firstPurchase = purchases[0];
+    if (!firstPurchase) return;
+    const matchedPkg = packages.find((p) => p.id === firstPurchase.packageId);
+    setPublishMode('paid');
+    setSelectedPurchaseId(firstPurchase.id);
+    setScope(matchedPkg?.scope || 'regional');
+    setModalVisible(true);
   };
 
   const handlePublishAd = async () => {
@@ -120,7 +215,7 @@ export const BusinessAdsScreen: React.FC = () => {
     setSubmitting(true);
     try {
       if (publishMode === 'free') {
-        await adService.createFreeBusinessAd({
+        const created = await adService.createFreeBusinessAd({
           title: title.trim(),
           type: 'image',
           mediaUrl: mediaUrl.trim(),
@@ -129,7 +224,13 @@ export const BusinessAdsScreen: React.FC = () => {
           scope,
           city: scope === 'regional' ? city.trim() : undefined,
         });
-        showToast('Ücretsiz reklamınız (1 hafta / 500 görüntülenme) yayında!', 'success');
+        const isPending = created?.status === 'pending_review';
+        showToast(
+          isPending
+            ? `Ücretsiz reklamınız (${freePolicy.durationDays} gün / ${freePolicy.maxImpressions} görüntülenme) yönetici onayına gönderildi!`
+            : `Ücretsiz reklamınız (${freePolicy.durationDays} gün / ${freePolicy.maxImpressions} görüntülenme) yayında!`,
+          'success',
+        );
       } else {
         await adService.createPaidBusinessAd({
           purchaseId: selectedPurchaseId || purchases[0]?.id,
@@ -149,9 +250,9 @@ export const BusinessAdsScreen: React.FC = () => {
       setLinkUrl('');
       setDescription('');
       await loadData();
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Reklam yayınlanamadı.';
-      showToast(msg, 'error');
+    } catch (err: any) {
+      const msg = err?.response?.data?.message || (err instanceof Error ? err.message : 'Reklam yayınlanamadı.');
+      showToast(Array.isArray(msg) ? msg[0] : msg, 'error');
     } finally {
       setSubmitting(false);
     }
@@ -172,29 +273,47 @@ export const BusinessAdsScreen: React.FC = () => {
             {currentUser?.businessCategory} • {currentUser?.businessCity}
           </Text>
         </View>
-        <TouchableOpacity onPress={() => navigation.navigate('BusinessSetup')}>
-          <Text style={styles.editLink}>Düzenle</Text>
-        </TouchableOpacity>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <TouchableOpacity onPress={() => navigation.navigate('BusinessQr')}>
+            <Icon name="qr-code-outline" size={22} color="#0095f6" />
+          </TouchableOpacity>
+          <TouchableOpacity onPress={() => navigation.navigate('BusinessSetup')}>
+            <Text style={styles.editLink}>Düzenle</Text>
+          </TouchableOpacity>
+        </View>
       </View>
 
-      {/* Ücretsiz Reklam Kartı */}
+      {pendingPurchaseId && (
+        <TouchableOpacity
+          style={[styles.primaryBtn, { backgroundColor: '#f59e0b', marginTop: 0, marginBottom: 12 }]}
+          onPress={handleCheckPendingPayment}
+        >
+          <Text style={styles.primaryBtnText}>Bekleyen Ödemeyi Kontrol Et</Text>
+        </TouchableOpacity>
+      )}
+
+      {/* Dinamik DB Politikasına Bağlı Ücretsiz Reklam Kartı */}
       <View style={styles.card}>
         <View style={styles.rowBetween}>
           <Text style={styles.sectionTitle}>Ücretsiz İşletme Reklamı</Text>
           <View style={[styles.badge, { backgroundColor: hasUsedFreeAd ? '#f3f4f6' : '#dcfce7' }]}>
             <Text style={{ fontSize: 11, fontWeight: '700', color: hasUsedFreeAd ? '#6b7280' : '#15803d' }}>
-              {hasUsedFreeAd ? 'Kullanıldı' : '1 Hak Mevcut'}
+              {hasUsedFreeAd
+                ? 'Hak Doldu'
+                : `${freePolicy.remainingFreeAds} / ${freePolicy.limitPerBusiness} Hak Mevcut`}
             </Text>
           </View>
         </View>
         <Text style={styles.mutedText}>
-          Her işletme 1 defaya mahsus 7 gün ve 500 görüntülenme limitli ücretsiz reklam verebilir. Kota veya süre dolduğunda reklam otomatik kalkar.
+          Her işletme {freePolicy.limitPerBusiness} adet ücretsiz reklam ({freePolicy.durationDays} gün ve{' '}
+          {freePolicy.maxImpressions.toLocaleString('tr-TR')} görüntülenme limitli) yayınlayabilir. Kota veya süre dolduğunda reklam otomatik kalkar.
         </Text>
         {!hasUsedFreeAd && (
           <TouchableOpacity
             style={styles.primaryBtn}
             onPress={() => {
               setPublishMode('free');
+              setScope('regional');
               setModalVisible(true);
             }}
           >
@@ -204,15 +323,13 @@ export const BusinessAdsScreen: React.FC = () => {
       </View>
 
       {/* Paket Sistemi */}
-      <Text style={styles.heading}>Reklam Paketleri {availableCredits > 0 ? `(${availableCredits} Kredi Mevcut)` : ''}</Text>
+      <Text style={styles.heading}>
+        Reklam Paketleri {availableCredits > 0 ? `(${availableCredits} Kredi Mevcut)` : ''}
+      </Text>
       {availableCredits > 0 && purchases[0] && (
         <TouchableOpacity
           style={[styles.primaryBtn, { backgroundColor: '#10b981', marginBottom: 12 }]}
-          onPress={() => {
-            setPublishMode('paid');
-            setSelectedPurchaseId(purchases[0].id);
-            setModalVisible(true);
-          }}
+          onPress={openPaidPublishModal}
         >
           <Text style={styles.primaryBtnText}>Mevcut Paket Kredisiyle Reklam Yayınla</Text>
         </TouchableOpacity>
@@ -228,10 +345,11 @@ export const BusinessAdsScreen: React.FC = () => {
           </View>
           <Text style={styles.mutedText}>{pkg.description}</Text>
           <Text style={styles.pkgMeta}>
-            {pkg.scope === 'national' ? 'Türkiye Geneli' : 'Bölgesel'} • {pkg.durationDays} Gün • {pkg.maxImpressions.toLocaleString('tr-TR')} Görüntülenme
+            {pkg.scope === 'national' ? 'Türkiye Geneli' : 'Bölgesel'} • {pkg.durationDays} Gün •{' '}
+            {pkg.maxImpressions.toLocaleString('tr-TR')} Görüntülenme
           </Text>
           <TouchableOpacity style={styles.secondaryBtn} onPress={() => handlePurchase(pkg)}>
-            <Text style={styles.secondaryBtnText}>Paketi Satın Al</Text>
+            <Text style={styles.secondaryBtnText}>Güvenli Ödeme ile Satın Al</Text>
           </TouchableOpacity>
         </View>
       ))}
@@ -239,17 +357,30 @@ export const BusinessAdsScreen: React.FC = () => {
       {/* Reklamlarım */}
       <Text style={styles.heading}>Yayınladığım Reklamlar ({myAds.length})</Text>
       {myAds.map((ad) => {
-        const pct = ad.maxImpressions > 0 ? Math.min(100, Math.round((ad.impressionCount / ad.maxImpressions) * 100)) : 0;
+        const pct =
+          ad.maxImpressions > 0 ? Math.min(100, Math.round((ad.impressionCount / ad.maxImpressions) * 100)) : 0;
         return (
           <View key={ad.id} style={styles.card}>
             <View style={styles.rowBetween}>
               <Text style={styles.pkgName}>{ad.title}</Text>
-              <Text style={{ fontSize: 12, fontWeight: '700', color: ad.status === 'active' ? '#10b981' : '#6b7280' }}>
-                {ad.status.toUpperCase()}
+              <Text
+                style={{
+                  fontSize: 12,
+                  fontWeight: '700',
+                  color:
+                    ad.status === 'active'
+                      ? '#10b981'
+                      : ad.status === 'pending_review'
+                      ? '#f59e0b'
+                      : '#6b7280',
+                }}
+              >
+                {ad.status === 'pending_review' ? 'ONAY BEKLİYOR' : ad.status.toUpperCase()}
               </Text>
             </View>
             <Text style={styles.pkgMeta}>
-              {ad.scope === 'regional' ? `Bölgesel (${ad.city})` : 'Ulusal'} • {ad.isFreeTier ? 'Ücretsiz Hak' : 'Paket'}
+              {ad.scope === 'regional' ? `Bölgesel (${ad.city})` : 'Ulusal'} •{' '}
+              {ad.isFreeTier ? 'Ücretsiz Hak' : 'Paket'}
             </Text>
             <Text style={styles.mutedText}>
               Görüntülenme: {ad.impressionCount} / {ad.maxImpressions || '∞'} • Tıklama: {ad.clickCount}
@@ -268,12 +399,29 @@ export const BusinessAdsScreen: React.FC = () => {
         <View style={styles.modalOverlay}>
           <View style={styles.modalBox}>
             <Text style={styles.modalTitle}>
-              {publishMode === 'free' ? 'Ücretsiz Reklam (1 Hafta / 500)' : 'Paket Reklamı Yayınla'}
+              {publishMode === 'free'
+                ? `Ücretsiz Reklam (${freePolicy.durationDays} Gün / ${freePolicy.maxImpressions})`
+                : 'Paket Reklamı Yayınla'}
             </Text>
             <TextInput style={styles.input} placeholder="Reklam Başlığı *" value={title} onChangeText={setTitle} />
-            <TextInput style={styles.input} placeholder="Görsel URL (https://...) *" value={mediaUrl} onChangeText={setMediaUrl} />
-            <TextInput style={styles.input} placeholder="Hedef Link (https://...) *" value={linkUrl} onChangeText={setLinkUrl} />
-            <TextInput style={styles.input} placeholder="Açıklama (Opsiyonel)" value={description} onChangeText={setDescription} />
+            <TextInput
+              style={styles.input}
+              placeholder="Görsel URL (https://...) *"
+              value={mediaUrl}
+              onChangeText={setMediaUrl}
+            />
+            <TextInput
+              style={styles.input}
+              placeholder="Hedef Link (https://...) *"
+              value={linkUrl}
+              onChangeText={setLinkUrl}
+            />
+            <TextInput
+              style={styles.input}
+              placeholder="Açıklama (Opsiyonel)"
+              value={description}
+              onChangeText={setDescription}
+            />
 
             {publishMode === 'free' && (
               <View style={styles.scopeRow}>
@@ -281,13 +429,17 @@ export const BusinessAdsScreen: React.FC = () => {
                   style={[styles.scopeBtn, scope === 'regional' && styles.scopeBtnActive]}
                   onPress={() => setScope('regional')}
                 >
-                  <Text style={scope === 'regional' ? styles.scopeTextActive : styles.scopeText}>Bölgesel</Text>
+                  <Text style={scope === 'regional' ? styles.scopeTextActive : styles.scopeText}>
+                    Bölgesel
+                  </Text>
                 </TouchableOpacity>
                 <TouchableOpacity
                   style={[styles.scopeBtn, scope === 'national' && styles.scopeBtnActive]}
                   onPress={() => setScope('national')}
                 >
-                  <Text style={scope === 'national' ? styles.scopeTextActive : styles.scopeText}>Ulusal</Text>
+                  <Text style={scope === 'national' ? styles.scopeTextActive : styles.scopeText}>
+                    Ulusal
+                  </Text>
                 </TouchableOpacity>
               </View>
             )}
@@ -301,7 +453,9 @@ export const BusinessAdsScreen: React.FC = () => {
                 <Text style={{ color: '#374151', fontWeight: '600' }}>İptal</Text>
               </TouchableOpacity>
               <TouchableOpacity style={styles.confirmBtn} onPress={handlePublishAd} disabled={submitting}>
-                <Text style={{ color: '#fff', fontWeight: '700' }}>{submitting ? 'Yayınlanıyor...' : 'Yayınla'}</Text>
+                <Text style={{ color: '#fff', fontWeight: '700' }}>
+                  {submitting ? 'Yayınlanıyor...' : 'Yayınla'}
+                </Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -362,4 +516,3 @@ const styles = StyleSheet.create({
   cancelBtn: { paddingHorizontal: 14, paddingVertical: 10 },
   confirmBtn: { backgroundColor: '#0095f6', paddingHorizontal: 18, paddingVertical: 10, borderRadius: 8 },
 });
-
