@@ -15,6 +15,10 @@ export const DEFAULT_PRODUCTION_SOCKET_URL = 'https://civarimda.onrender.com';
 // İleride API sunucusu değiştiğinde bu JSON dosyasını güncellemek yeterli olur.
 export const REMOTE_CONFIG_URL = '';
 
+// Google OAuth Web Client ID (backend idToken doğrulaması ve Android/iOS Google Sign-In için)
+export const GOOGLE_WEB_CLIENT_ID =
+  '746206314000-rd28r54havblp7hb0em34p277rttj6qr.apps.googleusercontent.com';
+
 const REMOTE_API_URL_STORAGE_KEY = 'remote_api_base_url';
 const REMOTE_SOCKET_URL_STORAGE_KEY = 'remote_socket_url';
 

@@ -1,11 +1,10 @@
-﻿import React, { useState } from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
   TextInput,
   TouchableOpacity,
   StyleSheet,
-  Alert,
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
@@ -30,6 +29,30 @@ export const RegisterScreen: React.FC = () => {
   );
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
+  const isBusy = loading || googleLoading;
+
+  const handleGoogleRegister = async () => {
+    setGoogleLoading(true);
+    try {
+      const result = await authService.googleLogin({
+        referralCode: referralCode.trim() || undefined,
+      });
+      if (!result) {
+        return;
+      }
+      navigation.reset({
+        index: 0,
+        routes: [{ name: 'MainTabs' }],
+      });
+    } catch (error: any) {
+      const errorMessage =
+        error?.response?.data?.message || error?.message || 'Google ile kayıt yapılamadı';
+      showToast(errorMessage, 'error');
+    } finally {
+      setGoogleLoading(false);
+    }
+  };
 
   const handleRegister = async () => {
     // Validasyon
@@ -214,9 +237,9 @@ export const RegisterScreen: React.FC = () => {
 
           {/* Register Button */}
           <TouchableOpacity
-            style={[styles.registerButton, loading && styles.buttonDisabled]}
+            style={[styles.registerButton, isBusy && styles.buttonDisabled]}
             onPress={handleRegister}
-            disabled={loading}
+            disabled={isBusy}
             activeOpacity={0.85}>
             {loading ? (
               <ActivityIndicator color="#fff" />
@@ -228,10 +251,31 @@ export const RegisterScreen: React.FC = () => {
             )}
           </TouchableOpacity>
 
+          <View style={styles.dividerRow}>
+            <View style={styles.dividerLine} />
+            <Text style={styles.dividerText}>veya</Text>
+            <View style={styles.dividerLine} />
+          </View>
+
+          <TouchableOpacity
+            style={[styles.googleButton, isBusy && styles.buttonDisabled]}
+            onPress={handleGoogleRegister}
+            disabled={isBusy}
+            activeOpacity={0.85}>
+            {googleLoading ? (
+              <ActivityIndicator color="#0f172a" />
+            ) : (
+              <View style={styles.buttonInner}>
+                <Icon name="logo-google" size={19} color="#DB4437" style={styles.googleIcon} />
+                <Text style={styles.googleButtonText}>Google ile Devam Et</Text>
+              </View>
+            )}
+          </TouchableOpacity>
+
           {/* Login Link */}
           <View style={styles.loginContainer}>
             <Text style={styles.loginPromptText}>Zaten bir hesabınız var mı? </Text>
-            <TouchableOpacity onPress={navigateToLogin} disabled={loading}>
+            <TouchableOpacity onPress={navigateToLogin} disabled={isBusy}>
               <Text style={styles.loginButtonText}>Giriş Yap</Text>
             </TouchableOpacity>
           </View>
@@ -366,6 +410,40 @@ const styles = StyleSheet.create({
     color: '#ffffff',
     fontSize: 16,
     fontWeight: '700',
+  },
+  dividerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginVertical: 16,
+  },
+  dividerLine: {
+    flex: 1,
+    height: 1,
+    backgroundColor: '#e2e8f0',
+  },
+  dividerText: {
+    marginHorizontal: 12,
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#94a3b8',
+    textTransform: 'uppercase',
+  },
+  googleButton: {
+    backgroundColor: '#ffffff',
+    borderWidth: 1.5,
+    borderColor: '#cbd5e1',
+    borderRadius: 14,
+    height: 52,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  googleButtonText: {
+    color: '#0f172a',
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  googleIcon: {
+    marginRight: 10,
   },
   loginContainer: {
     flexDirection: 'row',

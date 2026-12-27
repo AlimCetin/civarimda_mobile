@@ -1,6 +1,12 @@
 import axios from 'axios';
+import {
+  GoogleSignin,
+  isCancelledResponse,
+  isSuccessResponse,
+  statusCodes,
+} from '@react-native-google-signin/google-signin';
 import { Storage } from '../utils/storage';
-import { API_BASE_URL, getApiBaseUrl } from '../constants/config';
+import { API_BASE_URL, GOOGLE_WEB_CLIENT_ID, getApiBaseUrl } from '../constants/config';
 import api from './api';
 
 const refreshApi = axios.create({
@@ -16,6 +22,18 @@ refreshApi.interceptors.request.use((config) => {
 
 // Eşzamanlı HTTP ve WebSocket token yenileme yarışını önlemek için tekil kilit
 let activeRefreshPromise: Promise<boolean> | null = null;
+let googleConfigured = false;
+
+function ensureGoogleConfigured() {
+  if (googleConfigured) {
+    return;
+  }
+  GoogleSignin.configure({
+    webClientId: GOOGLE_WEB_CLIENT_ID,
+    offlineAccess: false,
+  });
+  googleConfigured = true;
+}
 
 function persistAuthSession(data: { accessToken?: string; refreshToken?: string; user?: unknown }) {
   if (data.accessToken) {
@@ -62,6 +80,45 @@ export const authService = {
     const { data } = await api.post('/auth/register', payload);
     persistAuthSession(data);
     return data;
+  },
+
+  googleLogin: async (options?: { referralCode?: string; deviceId?: string }) => {
+    ensureGoogleConfigured();
+    await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
+
+    try {
+      const response = await GoogleSignin.signIn();
+      if (isCancelledResponse(response)) {
+        return null;
+      }
+      if (!isSuccessResponse(response) || !response.data?.idToken) {
+        throw new Error('Google kimlik doğrulama bilgisi alınamadı.');
+      }
+
+      const payload: Record<string, string> = {
+        idToken: response.data.idToken,
+        deviceId: options?.deviceId || authService.getOrCreateDeviceFingerprint(),
+      };
+      const cleanRef = options?.referralCode?.trim().toUpperCase();
+      if (cleanRef) {
+        payload.referralCode = cleanRef;
+      }
+
+      const { data } = await api.post('/auth/google', payload);
+      persistAuthSession(data);
+      return data;
+    } catch (error: any) {
+      if (error?.code === statusCodes.SIGN_IN_CANCELLED) {
+        return null;
+      }
+      if (error?.code === statusCodes.IN_PROGRESS) {
+        throw new Error('Google giriş işlemi zaten devam ediyor.');
+      }
+      if (error?.code === statusCodes.PLAY_SERVICES_NOT_AVAILABLE) {
+        throw new Error('Google Play Hizmetleri bu cihazda kullanılamıyor veya güncel değil.');
+      }
+      throw error;
+    }
   },
 
   refreshToken: async (): Promise<boolean> => {
@@ -115,6 +172,9 @@ export const authService = {
     Storage.delete('token');
     Storage.delete('refreshToken');
     Storage.delete('user');
+    if (googleConfigured) {
+      GoogleSignin.signOut().catch(() => {});
+    }
     if (__DEV__) {
       console.log('🚪 Logout yapıldı, oturum iptal edildi');
     }
