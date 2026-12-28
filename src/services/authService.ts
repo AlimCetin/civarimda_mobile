@@ -8,6 +8,7 @@ import {
 import { Storage } from '../utils/storage';
 import { API_BASE_URL, GOOGLE_WEB_CLIENT_ID, getApiBaseUrl } from '../constants/config';
 import api from './api';
+import { initPushNotifications, unregisterDevicePushToken } from './pushNotificationService';
 
 const refreshApi = axios.create({
   baseURL: API_BASE_URL,
@@ -44,6 +45,9 @@ function persistAuthSession(data: { accessToken?: string; refreshToken?: string;
   }
   if (data.user) {
     Storage.setObject('user', data.user);
+  }
+  if (data.accessToken) {
+    initPushNotifications().catch(() => {});
   }
 }
 
@@ -164,6 +168,7 @@ export const authService = {
   logout: () => {
     const token = Storage.getString('token');
     if (token) {
+      unregisterDevicePushToken().catch(() => {});
       // Sunucu tarafında refresh token ve aktif access token sürümünü anında iptal et
       refreshApi
         .post('/auth/logout', {}, { headers: { Authorization: `Bearer ${token}` } })

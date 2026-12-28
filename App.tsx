@@ -9,7 +9,6 @@ import {
   useColorScheme,
   ActivityIndicator,
   View,
-  Platform,
   AppState,
   Image,
   Text,
@@ -26,6 +25,7 @@ import api from './src/services/api';
 import { updateService, UpdateInfo } from './src/services/updateService';
 import { otaService } from './src/services/otaService';
 import { fetchAndApplyRemoteConfig } from './src/services/remoteConfigService';
+import { initPushNotifications } from './src/services/pushNotificationService';
 import { ErrorBoundary } from './src/components/ErrorBoundary';
 import { UpdateModal } from './src/components/UpdateModal';
 
@@ -116,6 +116,28 @@ function AppContent({
       appStateSubscription.remove();
     };
   }, [onRecheckAuth, showToast]);
+
+  useEffect(() => {
+    if (!isAuthenticated) {
+      return;
+    }
+
+    let cleanupPush: (() => void) | undefined;
+    let cancelled = false;
+
+    initPushNotifications().then((cleanup) => {
+      if (cancelled) {
+        cleanup();
+      } else {
+        cleanupPush = cleanup;
+      }
+    });
+
+    return () => {
+      cancelled = true;
+      cleanupPush?.();
+    };
+  }, [isAuthenticated]);
 
   return (
     <>

@@ -7,10 +7,10 @@ on:
         description: "Derleme modu seçin"
         type: choice
         required: true
-        default: apk-fast
+        default: apk-and-aab
         options:
-          - apk-fast
           - apk-and-aab
+          - apk-fast
           - aab-playstore
       publish_release:
         description: "Telefondan tek tıkla indirmek için GitHub Release (latest-android) güncelle"
@@ -36,7 +36,7 @@ concurrency:
 
 jobs:
   build-android:
-    name: Build Android (${{ inputs.build_type || 'apk-fast' }})
+    name: Build Android (${{ inputs.build_type || 'apk-and-aab' }})
     runs-on: ubuntu-latest
     timeout-minutes: 45
 
@@ -89,9 +89,9 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ~/.ccache
-          key: ccache-android-${{ runner.os }}-${{ inputs.build_type || 'apk-fast' }}-${{ hashFiles('package.json', 'android/build.gradle', 'android/gradle.properties') }}
+          key: ccache-android-${{ runner.os }}-${{ inputs.build_type || 'apk-and-aab' }}-${{ hashFiles('package.json', 'android/build.gradle', 'android/gradle.properties') }}
           restore-keys: |
-            ccache-android-${{ runner.os }}-${{ inputs.build_type || 'apk-fast' }}-
+            ccache-android-${{ runner.os }}-${{ inputs.build_type || 'apk-and-aab' }}-
             ccache-android-${{ runner.os }}-
 
       - name: Install & configure ccache
@@ -136,7 +136,7 @@ jobs:
         run: |
           chmod +x gradlew
 
-          BUILD_TYPE="${{ inputs.build_type || 'apk-fast' }}"
+          BUILD_TYPE="${{ inputs.build_type || 'apk-and-aab' }}"
           TOTAL_MEM_MB=$(free -m | awk '/^Mem:/{print $2}')
           CPU_CORES=$(nproc)
 
@@ -231,7 +231,7 @@ jobs:
         run: |
           TAG="latest-android"
           SHORT_SHA="${GITHUB_SHA::7}"
-          BUILD_TYPE="${{ inputs.build_type || 'apk-fast' }}"
+          BUILD_TYPE="${{ inputs.build_type || 'apk-and-aab' }}"
           SIGNING_MODE="${{ steps.signing.outputs.mode }}"
           TIMESTAMP=$(date -u +"%Y-%m-%d %H:%M UTC")
           NOTES="Derleme: \`${SHORT_SHA}\` | Tarih: ${TIMESTAMP} | Mod: \`${BUILD_TYPE}\` | İmza: \`${SIGNING_MODE}\`"
@@ -256,7 +256,7 @@ jobs:
         run: |
           {
             echo "## 📱 Civarımda Android Build Özeti"
-            echo "- **Mod:** \`${{ inputs.build_type || 'apk-fast' }}\`"
+            echo "- **Mod:** \`${{ inputs.build_type || 'apk-and-aab' }}\`"
             echo "- **İmzalama:** \`${{ steps.signing.outputs.mode }}\`"
             if [ "${{ steps.collect.outputs.has_apk }}" = "true" ]; then
               echo "- **APK:** \`civarimda-release.apk\` (${{ steps.collect.outputs.apk_size }})"
