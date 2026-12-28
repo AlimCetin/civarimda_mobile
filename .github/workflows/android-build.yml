@@ -157,6 +157,9 @@ jobs:
             "-Dorg.gradle.jvmargs=-Xmx${GRADLE_XMX} -XX:MaxMetaspaceSize=${GRADLE_META} -Dfile.encoding=UTF-8"
           )
 
+          # New Architecture CMake paralel çalışmada codegen klasörlerini beklemesi için önce codegen üret
+          ./gradlew generateCodegenArtifactsFromSchema "${GRADLE_ARGS[@]}"
+
           case "$BUILD_TYPE" in
             apk-fast)
               ./gradlew assembleRelease \
