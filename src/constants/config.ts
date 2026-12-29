@@ -8,8 +8,8 @@ import { Storage } from '../utils/storage';
 export const USE_PRODUCTION_API = true;
 
 // Varsayılan (fallback) production adresleri
-export const DEFAULT_PRODUCTION_API_URL = 'https://civarimda.onrender.com/api';
-export const DEFAULT_PRODUCTION_SOCKET_URL = 'https://civarimda.onrender.com';
+export const DEFAULT_PRODUCTION_API_URL = 'https://civarimda.com.tr/api';
+export const DEFAULT_PRODUCTION_SOCKET_URL = 'https://civarimda.com.tr';
 
 // Harici Remote Config JSON adresi (Render'dan bağımsız: GitHub Raw / Cloudflare / Firebase)
 // İleride API sunucusu değiştiğinde bu JSON dosyasını güncellemek yeterli olur.
