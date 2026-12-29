@@ -45,12 +45,16 @@ const normalizeUrl = (url: string): string => url.trim().replace(/\/+$/, '');
 
 let cachedRemoteApiUrl: string | null = (() => {
   const saved = Storage.getString(REMOTE_API_URL_STORAGE_KEY);
-  return isValidRemoteHttpsUrl(saved) ? normalizeUrl(saved) : null;
+  return isValidRemoteHttpsUrl(saved) && !saved.includes('civarimda.onrender.com')
+    ? normalizeUrl(saved)
+    : null;
 })();
 
 let cachedRemoteSocketUrl: string | null = (() => {
   const saved = Storage.getString(REMOTE_SOCKET_URL_STORAGE_KEY);
-  return isValidRemoteHttpsUrl(saved) ? normalizeUrl(saved) : null;
+  return isValidRemoteHttpsUrl(saved) && !saved.includes('civarimda.onrender.com')
+    ? normalizeUrl(saved)
+    : null;
 })();
 
 /**
