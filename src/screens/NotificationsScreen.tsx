@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import {
   View,
   FlatList,
@@ -6,6 +6,7 @@ import {
   Image,
   TouchableOpacity,
   StyleSheet,
+  Modal,
 } from 'react-native';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/Ionicons';
@@ -16,6 +17,7 @@ import { getFullMediaUrl } from '../utils/media';
 export const NotificationsScreen: React.FC = () => {
   const navigation = useNavigation<any>();
   const [notifications, setNotifications] = useState<Notification[]>([]);
+  const [selectedAdminNotif, setSelectedAdminNotif] = useState<Notification | null>(null);
 
   // Ekrana girildiğinde bildirimleri yeniden yükle
   useFocusEffect(
@@ -50,6 +52,8 @@ export const NotificationsScreen: React.FC = () => {
         return 'mail-outline';
       case 'appointment':
         return 'calendar-outline';
+      case 'admin_message':
+        return 'megaphone-outline';
       default:
         return 'notifications-outline';
     }
@@ -133,6 +137,10 @@ export const NotificationsScreen: React.FC = () => {
         navigation.navigate('Appointments');
         break;
 
+      case 'admin_message':
+        setSelectedAdminNotif(notification);
+        break;
+
       default:
         console.log('⚠️ Bilinmeyen bildirim tipi:', notification.type);
     }
@@ -173,13 +181,16 @@ export const NotificationsScreen: React.FC = () => {
               // Normal bildirim - Kullanıcının kendi postuna/profiline yapılan işlem
               <>
                 <Text style={styles.username}>
-                  {fromUser.username || fromUser.fullName || 'Unknown'}
+                  {item.type === 'admin_message'
+                    ? 'Civarımda Yönetim'
+                    : fromUser.username || fromUser.fullName || 'Unknown'}
                 </Text>{' '}
                 {item.type === 'like' && 'gönderini beğendi'}
                 {item.type === 'comment' && 'gönderine yorum yaptı'}
                 {item.type === 'follow' && 'seni takip etmeye başladı'}
                 {item.type === 'message' && 'sana mesaj gönderdi'}
                 {item.type === 'appointment' && 'randevu işlemi gerçekleştirdi'}
+                {item.type === 'admin_message' && (item.postOwnerName || 'Yeni yönetim mesajı')}
               </>
             )}
           </Text>
@@ -204,6 +215,29 @@ export const NotificationsScreen: React.FC = () => {
           <Text style={styles.emptyText}>Bildirim yok</Text>
         }
       />
+
+      <Modal
+        visible={Boolean(selectedAdminNotif)}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setSelectedAdminNotif(null)}>
+        <View style={styles.modalBackdrop}>
+          <View style={styles.modalCard}>
+            <View style={styles.modalHeader}>
+              <Icon name="megaphone-outline" size={22} color="#0095f6" />
+              <Text style={styles.modalTitle}>Civarımda Yönetim</Text>
+            </View>
+            <Text style={styles.modalBody}>
+              {selectedAdminNotif?.postOwnerName || 'Yeni bir yönetim mesajınız var.'}
+            </Text>
+            <TouchableOpacity
+              style={styles.modalCloseBtn}
+              onPress={() => setSelectedAdminNotif(null)}>
+              <Text style={styles.modalCloseText}>Tamam</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 };
@@ -248,5 +282,48 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginTop: 50,
     color: '#8e8e8e',
+  },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(15, 23, 42, 0.55)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 24,
+  },
+  modalCard: {
+    width: '100%',
+    maxWidth: 360,
+    backgroundColor: '#ffffff',
+    borderRadius: 18,
+    padding: 20,
+    elevation: 6,
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 12,
+  },
+  modalTitle: {
+    fontSize: 17,
+    fontWeight: '700',
+    color: '#0f172a',
+  },
+  modalBody: {
+    fontSize: 15,
+    lineHeight: 22,
+    color: '#334155',
+    marginBottom: 18,
+  },
+  modalCloseBtn: {
+    backgroundColor: '#0095f6',
+    borderRadius: 10,
+    paddingVertical: 11,
+    alignItems: 'center',
+  },
+  modalCloseText: {
+    color: '#ffffff',
+    fontSize: 15,
+    fontWeight: '700',
   },
 });

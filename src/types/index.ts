@@ -110,7 +110,7 @@ export interface Conversation {
 
 export interface Notification {
   id: string;
-  type: 'like' | 'comment' | 'follow' | 'message' | 'appointment';
+  type: 'like' | 'comment' | 'follow' | 'message' | 'appointment' | 'admin_message';
   fromUser: User;
   postId?: string;
   commentId?: string;
