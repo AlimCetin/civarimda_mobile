@@ -77,7 +77,8 @@ async function displayLocalNotification(remoteMessage: RemoteMessage) {
     data: dataPayload,
     android: {
       channelId,
-      smallIcon: 'ic_launcher',
+      smallIcon: 'ic_notification',
+      color: '#0095F6',
       pressAction: { id: 'default' },
       importance: AndroidImportance.HIGH,
     },
